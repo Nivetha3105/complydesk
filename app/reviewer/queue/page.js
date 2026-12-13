@@ -15,6 +15,7 @@ import { SLATimer } from '@/components/shared/SLATimer';
 import { Spinner, EmptyState, ErrorState } from '@/components/shared/States';
 import { reviewerApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/AuthContext';
+import { useOffline } from '@/lib/useOffline';
 import { useToast } from '@/hooks/use-toast';
 import { Breadcrumbs } from '@/components/shell/Breadcrumbs';
 import {
@@ -28,6 +29,7 @@ const priorityRank = { High: 0, Medium: 1, Low: 2 };
 
 export default function ReviewQueue() {
   const { user } = useAuth();
+  const offline = useOffline();
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -97,6 +99,10 @@ export default function ReviewQueue() {
   };
 
   const assignSelected = async () => {
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to assign applications.', variant: 'destructive' });
+      return;
+    }
     setAssigning(true);
     const res = await reviewerApi.assignToMe(user, selected);
     setAssigning(false);
@@ -309,7 +315,7 @@ export default function ReviewQueue() {
             <Button variant="ghost" className="min-h-[44px]" onClick={() => setSelected([])}>
               <X className="mr-1 h-4 w-4" aria-hidden /> Clear selection
             </Button>
-            <Button className="min-h-[44px]" onClick={assignSelected} disabled={assigning}>
+            <Button className="min-h-[44px]" onClick={assignSelected} disabled={assigning || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
               {assigning ? <Spinner /> : (<><UserPlus className="mr-1 h-4 w-4" aria-hidden /> Assign to me</>)}
             </Button>
           </div>

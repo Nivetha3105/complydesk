@@ -23,6 +23,7 @@ import {
 import { Spinner, ErrorState } from '@/components/shared/States';
 import { reviewerApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/AuthContext';
+import { useOffline } from '@/lib/useOffline';
 import { useToast } from '@/hooks/use-toast';
 import { Breadcrumbs } from '@/components/shell/Breadcrumbs';
 import { DOCUMENT_CHECK_RESULT } from '@/lib/constants';
@@ -32,6 +33,7 @@ export default function ReviewWorkspace() {
   const { user } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const offline = useOffline();
 
   const [app, setApp] = useState(null);
   const [findings, setFindings] = useState([]);
@@ -75,6 +77,14 @@ export default function ReviewWorkspace() {
   const unreviewedFindings = findings.filter((f) => !f.accepted && !f.overridden).length;
 
   const run = async (fn, successTitle) => {
+    if (offline) {
+      toast({
+        title: 'You are offline',
+        description: 'Reconnect to submit decisions and notes.',
+        variant: 'destructive',
+      });
+      return null;
+    }
     setBusy(true);
     const res = await fn();
     setBusy(false);
@@ -188,19 +198,24 @@ export default function ReviewWorkspace() {
       role="toolbar"
       aria-label="Review actions"
     >
-      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={handleSaveNotes} disabled={busy}>
+      {offline && (
+        <p role="status" className="w-full text-xs font-medium text-warning">
+          Offline — actions are disabled until you reconnect.
+        </p>
+      )}
+      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={handleSaveNotes} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <Save className="mr-1 h-4 w-4" aria-hidden /> {notesSaved ? 'Notes saved' : 'Save notes'}
       </Button>
-      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setDeficiencyOpen(true)} disabled={busy}>
+      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setDeficiencyOpen(true)} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <AlertTriangle className="mr-1 h-4 w-4 text-warning" aria-hidden /> Add deficiency
       </Button>
-      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setQueryOpen(true)} disabled={busy}>
+      <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setQueryOpen(true)} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <MessageSquare className="mr-1 h-4 w-4" aria-hidden /> Raise query
       </Button>
-      <Button variant="destructive" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setRejectOpen(true)} disabled={busy}>
+      <Button variant="destructive" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setRejectOpen(true)} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <XCircle className="mr-1 h-4 w-4" aria-hidden /> Reject
       </Button>
-      <Button className="min-h-[44px] flex-1 sm:flex-none bg-success hover:opacity-90" onClick={() => setApproveOpen(true)} disabled={busy}>
+      <Button className="min-h-[44px] flex-1 sm:flex-none bg-success hover:opacity-90" onClick={() => setApproveOpen(true)} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <CheckCircle2 className="mr-1 h-4 w-4" aria-hidden /> Approve
       </Button>
     </div>

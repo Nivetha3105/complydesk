@@ -4,7 +4,7 @@ import { Inter, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { AuthProvider } from '@/lib/AuthContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
 import { Toaster } from '@/components/ui/toaster';
-import { OfflineBanner, InstallPrompt } from '@/components/shell/PwaBits';
+import { OfflineBanner, InstallPrompt, UpdateToast } from '@/components/shell/PwaBits';
 import { ServiceWorkerRegistrar } from '@/components/shell/ServiceWorkerRegistrar';
 import { APP_NAME, APP_TAGLINE } from '@/lib/constants';
 
@@ -35,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <OfflineBanner />
             {children}
             <InstallPrompt />
+            <UpdateToast />
             <Toaster />
             <ServiceWorkerRegistrar />
           </AuthProvider>
