@@ -1,0 +1,80 @@
+"""Canonical constants — defined once and shared across models, schemas, routes, and services."""
+
+
+class ROLES:
+    COLLEGE = "college"
+    REVIEWER = "reviewer"
+    ADMIN = "admin"
+    ALL = (COLLEGE, REVIEWER, ADMIN)
+
+
+class APPLICATION_STATUS:
+    DRAFT = "Draft"
+    SUBMITTED = "Submitted"
+    AI_VALIDATION = "AI Validation"
+    UNDER_REVIEW = "Under Review"
+    QUERY_RAISED = "Query Raised"
+    APPROVED = "Approved"
+    REJECTED = "Rejected"
+    ALL = (DRAFT, SUBMITTED, AI_VALIDATION, UNDER_REVIEW, QUERY_RAISED, APPROVED, REJECTED)
+
+
+# Allowed application status state-machine transitions
+ALLOWED_APPLICATION_TRANSITIONS = {
+    APPLICATION_STATUS.DRAFT: (APPLICATION_STATUS.SUBMITTED,),
+    APPLICATION_STATUS.SUBMITTED: (APPLICATION_STATUS.AI_VALIDATION, APPLICATION_STATUS.UNDER_REVIEW),
+    APPLICATION_STATUS.AI_VALIDATION: (APPLICATION_STATUS.UNDER_REVIEW, APPLICATION_STATUS.QUERY_RAISED),
+    APPLICATION_STATUS.UNDER_REVIEW: (
+        APPLICATION_STATUS.QUERY_RAISED,
+        APPLICATION_STATUS.APPROVED,
+        APPLICATION_STATUS.REJECTED,
+    ),
+    APPLICATION_STATUS.QUERY_RAISED: (
+        APPLICATION_STATUS.UNDER_REVIEW,
+        APPLICATION_STATUS.APPROVED,
+        APPLICATION_STATUS.REJECTED,
+    ),
+    APPLICATION_STATUS.APPROVED: (),
+    APPLICATION_STATUS.REJECTED: (),
+}
+
+
+class DEFICIENCY_STATUS:
+    OPEN = "Open"
+    FIX_SUBMITTED = "Fix Submitted"
+    CLOSED = "Closed"
+    OVERDUE = "Overdue"
+    ALL = (OPEN, FIX_SUBMITTED, CLOSED, OVERDUE)
+
+
+class DOCUMENT_CHECK_RESULT:
+    FOUND = "Found"
+    MISSING = "Missing"
+    MISMATCH = "Mismatch"
+    ALL = (FOUND, MISSING, MISMATCH)
+
+
+class RISK_LEVEL:
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    ALL = (LOW, MEDIUM, HIGH)
+
+
+class NOTIFICATION_TYPE:
+    DEADLINE = "Deadline"
+    QUERY = "Query"
+    STATUS = "Status"
+    SYSTEM = "System"
+    ALL = (DEADLINE, QUERY, STATUS, SYSTEM)
+
+
+DEFAULT_NOTIFICATION_PREFERENCES = {
+    "in_app": True,
+    "email": True,
+    "types": {
+        NOTIFICATION_TYPE.DEADLINE: True,
+        NOTIFICATION_TYPE.QUERY: True,
+        NOTIFICATION_TYPE.STATUS: True,
+    },
+}

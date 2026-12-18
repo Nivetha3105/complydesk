@@ -1,0 +1,54 @@
+{
+  "application_types": [
+    "B.Tech Intake Revision",
+    "New M.Tech AI Programme",
+    "Annual Extension of Approval",
+    "Extension of Approval",
+    "Diploma Course Addition",
+    "Intake Restoration"
+  ],
+  "documents": [
+    {
+      "document_type": "Land Ownership Proof",
+      "is_required": true,
+      "required_fields": ["survey_number", "area_acres", "trust_name", "registration_date"],
+      "keywords": ["land", "deed", "lease", "survey", "acres", "revenue"],
+      "validity_days": 3650
+    },
+    {
+      "document_type": "Building Plan Approval",
+      "is_required": true,
+      "required_fields": ["approval_number", "built_up_area_sqm", "authority_name", "issue_date"],
+      "keywords": ["building plan", "municipal", "sanctioned", "sq.m", "floor"],
+      "validity_days": 1825
+    },
+    {
+      "document_type": "Fire Safety Certificate",
+      "is_required": true,
+      "required_fields": ["noc_number", "valid_until", "fire_officer_seal", "block_coverage"],
+      "keywords": ["fire", "noc", "safety", "extinguisher", "valid"],
+      "validity_days": 365
+    },
+    {
+      "document_type": "Faculty List",
+      "is_required": true,
+      "required_fields": ["department", "cadre_ratio", "phd_count", "principal_signature"],
+      "keywords": ["faculty", "professor", "assistant professor", "cadre", "qualification"],
+      "validity_days": 365
+    },
+    {
+      "document_type": "Financial Statement",
+      "is_required": true,
+      "required_fields": ["audited_fy", "ca_membership_no", "corpus_fund", "balance_sheet"],
+      "keywords": ["audited", "chartered accountant", "balance sheet", "income", "expenditure"],
+      "validity_days": 365
+    },
+    {
+      "document_type": "Affidavit",
+      "is_required": true,
+      "required_fields": ["notary_stamp", "deponent_name", "institution_name", "sworn_date"],
+      "keywords": ["affidavit", "sworn", "notary", "undertaking", "solemnly"],
+      "validity_days": 365
+    }
+  ]
+}
