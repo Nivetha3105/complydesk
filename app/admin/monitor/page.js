@@ -139,7 +139,7 @@ export default function ComplianceMonitor() {
                     <td className="p-3"><span className="flex items-center gap-2"><RiskStrip risk={c.risk} /> {c.risk}</span></td>
                     <td className="p-3 font-mono">{c.openDeficiencies}</td>
                     <td className={`p-3 font-mono font-semibold ${c.overdueDeficiencies > 0 ? 'text-destructive' : ''}`}>{c.overdueDeficiencies}</td>
-                    <td className="p-3 font-mono text-xs">{new Date(c.lastActivity).toLocaleDateString('en-IN')}</td>
+                    <td className="p-3 font-mono text-xs">{c.lastActivity ? new Date(c.lastActivity).toLocaleDateString('en-IN') : 'Not available'}</td>
                     <td className="p-3 text-right">
                       <Button variant="outline" size="sm" className="min-h-[44px]" onClick={() => sendReminder(c)} aria-label={`Send reminder to ${c.name}`}>
                         <Bell className="mr-1 h-4 w-4" aria-hidden /> Send reminder
@@ -168,7 +168,7 @@ export default function ComplianceMonitor() {
                   <span>
                     Overdue: <span className={`font-mono font-semibold ${c.overdueDeficiencies > 0 ? 'text-destructive' : 'text-foreground'}`}>{c.overdueDeficiencies}</span>
                   </span>
-                  <span>Active: {new Date(c.lastActivity).toLocaleDateString('en-IN')}</span>
+                  <span>Active: {c.lastActivity ? new Date(c.lastActivity).toLocaleDateString('en-IN') : 'Not available'}</span>
                 </div>
                 <Button variant="outline" className="min-h-[44px] w-full" onClick={() => sendReminder(c)}>
                   <Bell className="mr-1 h-4 w-4" aria-hidden /> Send reminder

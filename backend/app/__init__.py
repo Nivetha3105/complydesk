@@ -26,7 +26,7 @@ def create_app(config_object=None):
     jwt.init_app(app)
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        resources={r"/api/.*": {"origins": app.config["CORS_ORIGINS"]}},
         supports_credentials=False,
     )
 

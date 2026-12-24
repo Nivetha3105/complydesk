@@ -6,6 +6,7 @@ This reference documents the Flask routes currently registered under `/api`, bas
 
 - Base path: `/api` (append to the backend origin).
 - Authenticated requests: `Authorization: Bearer <JWT>`. Login and registration are public.
+- Default development CORS origins: `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:5173`, and `http://127.0.0.1:5173`; configure `CORS_ORIGINS` to change them.
 - JSON success responses use each endpoint's documented object directly; there is no universal `{ok, data}` wrapper. Document downloads return a file, and CSV reports return `text/csv`.
 - JSON error response:
 
@@ -160,32 +161,32 @@ Alert-rule fields are `id`, `name`, `trigger_type`, `days_before_due`, `channels
 
 ## Frontend compatibility audit
 
-The frontend API modules currently expose mock methods in `lib/api/client.js`, `reviewer.js`, `admin.js`, and `account.js`. A route marked “equivalent only” below is not a compatible endpoint without adapting the URL, method, parameters, payload, or response mapping.
+In real mode, all HTTP requests are made through `lib/api/transport.js`; `lib/api/mappers.js` converts Flask snake_case fields and paginated responses to the existing UI shape. Adapter methods continue to return `{ "ok": true, "data": ... }` or `{ "ok": false, "error", "status", "code" }` so pages do not consume backend response wrappers directly. A `401` clears the stored session and triggers logout; `403` is returned as a permission error without discarding a valid session. On refresh, the frontend validates a stored JWT with `GET /api/auth/me`. Notifications poll every 30 seconds only while the browser tab is visible.
 
-| Frontend call or assumed route | Backend status |
+Dashboard data is composed in the API layer: the college dashboard uses applications, deficiencies, and notifications; the admin dashboard uses `/api/admin/stats` and `/api/admin/compliance`; reviewer assigned counts are derived from `/api/reviewer/queue`. The backend has no review-throughput or SLA aggregate, so those reviewer metrics and unsupported admin charts are not populated with mock values in real mode. The adapter can only call implemented backend routes; the compatibility gaps below remain explicit.
+
+| Frontend feature or legacy assumed route | Real-mode adapter behavior / backend status |
 | --- | --- |
-| `POST /api/login` | No route. Equivalent: `POST /api/auth/login`. |
-| `GET /api/dashboard` | No unified dashboard route. Admin counts are `GET /api/admin/stats`; reviewer dashboard stats are absent. |
-| `GET /api/applications`, `GET /api/applications/{id}`, `GET /api/deficiencies`, `GET /api/notifications` | Routes exist; pagination and snake_case backend fields differ from mock shapes. |
-| `GET /api/colleges` | No route. `GET /api/admin/compliance` returns paginated institution compliance rows, not the mock colleges shape. |
-| `GET /api/ai-findings?applicationId=...` | No route. Findings are embedded only in `GET /api/applications/{id}`; no standalone findings endpoint exists. |
-| `GET /api/users` | No route at this URL. Admin equivalent: `GET /api/admin/users` (paginated). |
-| `GET /api/audit-log` | No route at this URL. Admin equivalent: `GET /api/admin/audit-logs` (filters and paginated response differ). |
-| Reviewer stats call | No backend reviewer stats endpoint. |
-| Reviewer queue | `GET /api/reviewer/queue` exists; supports `assigned_to_me`, not the mock `assignment`/`state` filters. Response is paginated. |
-| Reviewer bulk assign (`ids`) | No bulk route. `POST /api/reviewer/applications/{app_id}/assign` assigns one application and accepts `reviewer_id`, not `ids`. |
-| Reviewer application workspace route | No `/api/reviewer/applications/{id}` GET route. Use `GET /api/applications/{id}`; fields and response wrapper differ from the mock workspace. |
-| Reviewer accept/override finding routes | No separate accept/override URLs. Use `POST /api/reviewer/findings/{id}/decision` with `decision` and optional `override_reason`. |
-| Reviewer deficiency action | Route exists at `/api/reviewer/applications/{id}/deficiencies`; backend expects `document_name`, `due_date`, and backend field names. |
-| Reviewer query action | Reviewer route is `/api/reviewer/applications/{id}/query` (singular). Shared `/api/applications/{id}/queries` also exists for all roles. Neither accepts attachments. |
-| Reviewer notes | Routes exist, but the backend uses a note object and `{ "note" }`, not a notes string. |
-| Admin dashboard, monitor | No routes at the mock URLs. Equivalents are `/api/admin/stats` and `/api/admin/compliance`; response and query shapes differ. |
-| Admin reminder to a college | No `/api/admin/colleges/{id}/reminder`. Use `POST /api/admin/reminders` with a message and optional institution/application/deficiency identifier. |
-| Alert test | No test-alert route. Alert-rule create/update/delete/list routes exist under `/api/admin/alert-rules`. |
-| Checklist calls | No `/api/admin/checklist` route. CRUD exists under `/api/admin/checklists`, with different names and response shapes. |
-| Admin create user | No create-user endpoint. Listing and patching exist under `/api/admin/users`. |
-| Admin reports | `GET /api/admin/reports` exists; backend uses `report_type`, `format`, and `state`, with no `from`/`to` parameters. |
-| Account/profile and notification preference calls | Backend equivalents exist under `/api/profile`; payload fields and preference naming differ in places. |
-| Mark notification read / all read | Routes exist at `PATCH /api/notifications/{id}/read` and `POST /api/notifications/mark-all-read`. |
-| Global application search | `GET /api/search?q=...` exists and returns `{ "applications": [...] }`, not the mock's simplified result list. |
+| `POST /api/login` | Adapter calls `POST /api/auth/login`, stores the backend JWT and role, and does not issue a fake token. Quick demo buttons appear only when `NEXT_PUBLIC_USE_MOCK=true`. |
+| `GET /api/dashboard` | No unified route. College dashboard is composed from real application, deficiency, and notification lists. Admin uses `/api/admin/stats` plus compliance rows. Reviewer assigned counts use `/api/reviewer/queue`; unsupported metrics remain empty/zero. |
+| Applications, deficiencies, notifications | Exact list/detail routes are used; pagination is unwrapped and snake_case fields are mapped for existing UI consumers. |
+| `GET /api/colleges` | No route. Adapter uses paginated `GET /api/admin/compliance` and maps institution fields. |
+| `GET /api/ai-findings?applicationId=...` | No standalone route. With an application ID, adapter reads findings from `GET /api/applications/{id}`; without an ID it returns an explicit unsupported error. |
+| `GET /api/users`, `GET /api/audit-log` | Adapters use `/api/admin/users` and `/api/admin/audit-logs`; backend pagination and snake_case fields are mapped. |
+| Reviewer stats call | No reviewer aggregate endpoint. Assigned count is derived from the queue; SLA and throughput values are unavailable. |
+| Reviewer queue | Uses `GET /api/reviewer/queue`; `assigned_to_me`, status, risk, search are sent to Flask, while state and unassigned filters are applied to the returned page because Flask has no such filters. |
+| Reviewer bulk assign (`ids`) | No bulk route. Adapter sends one `POST /api/reviewer/applications/{app_id}/assign` request per selected application. |
+| Reviewer application workspace | Reads `GET /api/applications/{id}` and reviewer notes from `GET /api/reviewer/applications/{id}/notes`; response fields are mapped. |
+| Reviewer accept/override | Uses `POST /api/reviewer/findings/{id}/decision` with `decision` and optional `override_reason`. The backend schema does not accept a replacement result for an override. |
+| Reviewer deficiency action | Uses `/api/reviewer/applications/{id}/deficiencies`; adapter maps the UI's document/deadline/remarks fields. The backend does not persist the UI severity field. |
+| Reviewer query and notes | Uses `/api/reviewer/applications/{id}/query` and `/notes`; query attachments are unsupported. Notes are created as separate note records. |
+| Admin dashboard and monitor | Uses `/api/admin/stats` and `/api/admin/compliance`; chart data absent from the backend is not fabricated. Compliance activity timestamps are unavailable and shown as such. |
+| Admin reminder | Uses `POST /api/admin/reminders` with `institution_id` and a message. |
+| Alert test | No test-alert route; real mode returns an unsupported-operation error. Alert-rule CRUD uses `/api/admin/alert-rules`. The UI's Weekly digest trigger is unsupported by the backend. |
+| Checklist calls | Uses `/api/admin/checklists` CRUD, mapping collection saves to per-rule create/update/delete requests. |
+| Admin create user | No create-user endpoint; real mode returns an unsupported-operation error. Listing and patching use `/api/admin/users`. |
+| Admin reports | Uses `/api/admin/reports?report_type=...&format=json`; selected dates are filtered client-side because the backend has no date parameters. |
+| Account/profile and notification preferences | Uses `/api/profile` and `/api/profile/notification-preferences`; request/response field names are mapped. |
+| Mark notification read / all read | Uses `PATCH /api/notifications/{id}/read` and `POST /api/notifications/mark-all-read`. |
+| Global application search | Uses `GET /api/search?q=...` and maps `{ "applications": [...] }` to the UI's compact search entries. |
 | AI validation (`POST /api/applications/{id}/validate`) | No route. The validation package is not currently wired to the API. |

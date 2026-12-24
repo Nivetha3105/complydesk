@@ -28,9 +28,16 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 30000);
-    return () => clearInterval(t);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    refreshWhenVisible();
+    const timer = setInterval(refreshWhenVisible, 30000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, [refresh]);
 
   useEffect(() => {

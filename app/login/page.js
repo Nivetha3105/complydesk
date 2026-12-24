@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/lib/AuthContext';
-import { ROLES, ROLE_LABELS, APP_NAME, DEMO_ACCOUNTS } from '@/lib/constants';
+import { ROLE_LABELS, APP_NAME, DEMO_ACCOUNTS } from '@/lib/constants';
+import { USE_MOCK } from '@/lib/api/transport';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
@@ -23,19 +24,15 @@ export default function LoginPage() {
 
   const doLogin = async (em, pw, roleHint) => {
     setBusy(true);
-    const res = await api.login(em || email, pw || password);
+    const res = await api.login(em || email, pw || password, roleHint);
     setBusy(false);
     if (!res || !res.ok) {
       toast({ title: 'Login failed', description: res?.error || 'Check your credentials.', variant: 'destructive' });
       return;
     }
-    const role = roleHint || ROLES.COLLEGE;
-    const account = DEMO_ACCOUNTS.find((a) => a.role === role);
-    login(
-      { name: account?.name || 'Demo User', role, email: em || email },
-      'demo-jwt-token'
-    );
-    toast({ title: `Welcome back — ${ROLE_LABELS[role]} portal` });
+    const role = res.user.role;
+    login(res.user, res.token);
+    toast({ title: `Welcome back — ${ROLE_LABELS[role] || role} portal` });
     router.push(`/${role}`);
   };
 
@@ -50,7 +47,9 @@ export default function LoginPage() {
         </Link>
         <div className="rounded-xl border border-border bg-card p-6">
           <h1 className="mb-1 text-2xl font-bold">Sign in</h1>
-          <p className="mb-6 text-sm text-muted-foreground">Use a quick demo account or your own credentials.</p>
+          <p className="mb-6 text-sm text-muted-foreground">
+            {USE_MOCK ? 'Use a quick demo account or your own credentials.' : 'Sign in with your registered account.'}
+          </p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -103,26 +102,30 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            Quick demo login
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <Button
-                key={acc.role}
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => doLogin(acc.email, acc.password, acc.role)}
-                className="min-h-[44px] flex-col gap-0.5 text-xs"
-              >
-                <GraduationCap className="mb-1 h-4 w-4" aria-hidden />
-                {ROLE_LABELS[acc.role]}
-              </Button>
-            ))}
-          </div>
+          {USE_MOCK && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                Quick demo login
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <Button
+                    key={acc.role}
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => doLogin(acc.email, acc.password, acc.role)}
+                    className="min-h-[44px] flex-col gap-0.5 text-xs"
+                  >
+                    <GraduationCap className="mb-1 h-4 w-4" aria-hidden />
+                    {ROLE_LABELS[acc.role]}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
           <p className="mt-5 text-center text-sm text-muted-foreground">
             New institution?{' '}
             <Link href="/register" className="text-primary hover:underline">
