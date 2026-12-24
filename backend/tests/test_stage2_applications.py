@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 import pytest
 
@@ -6,7 +7,7 @@ from app import create_app
 from app.config import TestingConfig
 from app.constants import APPLICATION_STATUS, ROLES
 from app.extensions import db
-from app.models import Application, ApplicationStatusHistory, AuditLog, User
+from app.models import Application, ApplicationStatusHistory, AuditLog, Document, User
 from app.services.status_machine import transition_application_status
 from app.utils.errors import ApiError
 
@@ -99,6 +100,56 @@ def test_create_draft_edit_submit_and_history(client):
     assert history[0]["to_status"] == APPLICATION_STATUS.DRAFT
     assert history[1]["from_status"] == APPLICATION_STATUS.DRAFT
     assert history[1]["to_status"] == APPLICATION_STATUS.SUBMITTED
+
+
+def test_withdraw_draft_only_for_owner(client, app):
+    col1 = _register_college(client, 1)
+    col2 = _register_college(client, 2)
+    h1 = {"Authorization": f"Bearer {col1['token']}"}
+    h2 = {"Authorization": f"Bearer {col2['token']}"}
+    app_id = client.post(
+        "/api/applications",
+        headers=h1,
+        json={"type": "B.Tech Intake Revision"},
+    ).get_json()["application"]["id"]
+    uploaded = client.post(
+        f"/api/applications/{app_id}/documents",
+        headers=h1,
+        data={
+            "document_type": "Supporting Document",
+            "file": (io.BytesIO(b"%PDF-1.4 draft attachment"), "draft.pdf"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert uploaded.status_code == 201
+    with app.app_context():
+        document = Document.query.filter_by(id=uploaded.get_json()["document"]["id"]).first()
+        stored_path = Path(app.config["UPLOAD_FOLDER"]) / document.stored_name
+        assert stored_path.exists()
+
+    forbidden = client.delete(f"/api/applications/{app_id}", headers=h2)
+    assert forbidden.status_code == 403
+
+    withdrawn = client.delete(f"/api/applications/{app_id}", headers=h1)
+    assert withdrawn.status_code == 200
+    assert withdrawn.get_json() == {"ok": True, "id": app_id}
+    assert not stored_path.exists()
+    assert client.get(f"/api/applications/{app_id}", headers=h1).status_code == 404
+
+
+def test_withdraw_rejects_submitted_application(client):
+    result = _register_college(client, 1)
+    headers = {"Authorization": f"Bearer {result['token']}"}
+    app_id = client.post(
+        "/api/applications",
+        headers=headers,
+        json={"type": "B.Tech Intake Revision"},
+    ).get_json()["application"]["id"]
+    client.post(f"/api/applications/{app_id}/submit", headers=headers, json={})
+
+    response = client.delete(f"/api/applications/{app_id}", headers=headers)
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "DRAFT_ONLY"
 
 
 def test_ownership_isolation_and_list_filters(client, app):

@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CommandPalette } from './CommandPalette';
 import { NotificationBell } from './NotificationBell';
 import { useToast } from '@/hooks/use-toast';
+import { USE_MOCK } from '@/lib/api/transport';
 
 const NAV = [
   { href: '/college', label: 'Dashboard', icon: LayoutDashboard, roles: [ROLES.COLLEGE] },
@@ -187,21 +188,25 @@ export function AppShell({ children }) {
                 <Link href="/settings" role="menuitem" className="flex min-h-[44px] items-center gap-2 px-3 text-sm hover:bg-muted">
                   <User className="h-4 w-4" /> My profile
                 </Link>
-                <div className="border-t border-border px-3 pt-2 pb-1 text-xs text-muted-foreground">Switch demo role</div>
-                {Object.values(ROLES).map((r) => (
-                  <button
-                    key={r}
-                    role="menuitem"
-                    onClick={() => {
-                      switchRole(r);
-                      toast({ title: `Now viewing as ${ROLE_LABELS[r]}` });
-                      router.push(`/${r}`);
-                    }}
-                    className="flex min-h-[44px] w-full items-center gap-2 px-3 text-sm hover:bg-muted"
-                  >
-                    <RefreshCcw className="h-4 w-4" /> {ROLE_LABELS[r]}
-                  </button>
-                ))}
+                {USE_MOCK && (
+                  <>
+                    <div className="border-t border-border px-3 pt-2 pb-1 text-xs text-muted-foreground">Switch demo role</div>
+                    {Object.values(ROLES).map((r) => (
+                      <button
+                        key={r}
+                        role="menuitem"
+                        onClick={() => {
+                          switchRole(r);
+                          toast({ title: `Now viewing as ${ROLE_LABELS[r]}` });
+                          router.push(`/${r}`);
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-2 px-3 text-sm hover:bg-muted"
+                      >
+                        <RefreshCcw className="h-4 w-4" /> {ROLE_LABELS[r]}
+                      </button>
+                    ))}
+                  </>
+                )}
                 <button
                   role="menuitem"
                   onClick={doLogout}

@@ -69,6 +69,7 @@ Canonical values defined by the backend are application statuses `Draft`, `Submi
 | `GET /api/applications` | All three roles | Optional `status`, `risk`, `state`, `academic_year`, `search`, `sort`, `page`, `page_size`. Sort fields: `id`, `created_at`, `submitted_at`, `deadline_at`, `status`, `risk`; prefix with `-` for descending. | Paginated `{items: [application], pagination}`. College users see only their institution/application records. |
 | `POST /api/applications` | `college` | `{ "type", "academic_year?", "deadline_at?" }` | `201` `{ "application": <application> }`; created with status `Draft`. |
 | `PATCH /api/applications/{app_id}` | `college` | Draft-only partial update: `{ "type?", "academic_year?", "deadline_at?" }` | `{ "application": <application> }`; non-Draft returns `400 DRAFT_ONLY`. |
+| `DELETE /api/applications/{app_id}` | `college` | None | `{ "ok": true, "id": "..." }`; permanently withdraws an owned Draft only, including its stored uploads; non-Draft returns `400 DRAFT_ONLY`. |
 | `POST /api/applications/{app_id}/submit` | `college` | `{ "reason?" }` | `{ "application", "history_entry" }`; transitions through the status machine. |
 | `GET /api/applications/{app_id}` | All three roles | None | `{ "application", "deficiencies": [], "documents": [], "findings": [], "queries": [], "status_history": [] }`. College ownership is checked. |
 | `GET /api/applications/{app_id}/history` | All three roles | None | `{ "items": [status history entry] }`; college ownership is checked. |
@@ -107,6 +108,8 @@ Document objects include `id`, `application_id`, `document_type`, `file_name`, `
 | `PATCH /api/queries/{qry_id}/resolve` | `reviewer`, `admin` | None | `{ "query": <query> }`. |
 
 Query objects contain `id`, `application_id`, `deficiency_id`, `sender_id`, `sender_name`, `sender_role`, `message`, `is_resolved`, and `created_at`. The current query API supports text only; attachments are not accepted.
+
+The College query UI displays messages as application threads and posts replies through the application query route. File attachments are available in mock mode only; real-mode attachments are disabled because the backend query API accepts text only.
 
 ## Notifications
 
@@ -163,6 +166,10 @@ Alert-rule fields are `id`, `name`, `trigger_type`, `days_before_due`, `channels
 
 In real mode, all HTTP requests are made through `lib/api/transport.js`; `lib/api/mappers.js` converts Flask snake_case fields and paginated responses to the existing UI shape. Adapter methods continue to return `{ "ok": true, "data": ... }` or `{ "ok": false, "error", "status", "code" }` so pages do not consume backend response wrappers directly. A `401` clears the stored session and triggers logout; `403` is returned as a permission error without discarding a valid session. On refresh, the frontend validates a stored JWT with `GET /api/auth/me`. Notifications poll every 30 seconds only while the browser tab is visible.
 
+The login page and authenticated shell expose quick/demo role controls only when `NEXT_PUBLIC_USE_MOCK=true`. In real mode they call `POST /api/auth/login` with the submitted credentials, store the returned JWT and backend role, and restore the session through `GET /api/auth/me` after refresh. The backend development CORS configuration includes `http://localhost:3000` and `http://127.0.0.1:3000`.
+
+The College Stage 3 pages use the application, deficiency, query, notification, upload, and download routes listed above. Draft withdrawal deletes only owned Draft applications. The five-step application wizard keeps unsynced progress in browser storage, saves server drafts once the required course and intake fields are present, and displays an explicit unavailable state because the backend has no AI validation endpoint. Query attachments are mock-only because the real query API is text-only.
+
 Dashboard data is composed in the API layer: the college dashboard uses applications, deficiencies, and notifications; the admin dashboard uses `/api/admin/stats` and `/api/admin/compliance`; reviewer assigned counts are derived from `/api/reviewer/queue`. The backend has no review-throughput or SLA aggregate, so those reviewer metrics and unsupported admin charts are not populated with mock values in real mode. The adapter can only call implemented backend routes; the compatibility gaps below remain explicit.
 
 | Frontend feature or legacy assumed route | Real-mode adapter behavior / backend status |
@@ -171,7 +178,7 @@ Dashboard data is composed in the API layer: the college dashboard uses applicat
 | `GET /api/dashboard` | No unified route. College dashboard is composed from real application, deficiency, and notification lists. Admin uses `/api/admin/stats` plus compliance rows. Reviewer assigned counts use `/api/reviewer/queue`; unsupported metrics remain empty/zero. |
 | Applications, deficiencies, notifications | Exact list/detail routes are used; pagination is unwrapped and snake_case fields are mapped for existing UI consumers. |
 | `GET /api/colleges` | No route. Adapter uses paginated `GET /api/admin/compliance` and maps institution fields. |
-| `GET /api/ai-findings?applicationId=...` | No standalone route. With an application ID, adapter reads findings from `GET /api/applications/{id}`; without an ID it returns an explicit unsupported error. |
+| `GET /api/ai-findings?applicationId=...` | No standalone route. With an application ID, adapter reads findings from `GET /api/applications/{id}`; without an ID it returns an explicit unsupported error. The backend has no validation endpoint, so the College wizard shows validation as unavailable and does not fabricate findings. |
 | `GET /api/users`, `GET /api/audit-log` | Adapters use `/api/admin/users` and `/api/admin/audit-logs`; backend pagination and snake_case fields are mapped. |
 | Reviewer stats call | No reviewer aggregate endpoint. Assigned count is derived from the queue; SLA and throughput values are unavailable. |
 | Reviewer queue | Uses `GET /api/reviewer/queue`; `assigned_to_me`, status, risk, search are sent to Flask, while state and unassigned filters are applied to the returned page because Flask has no such filters. |

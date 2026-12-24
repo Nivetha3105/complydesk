@@ -1,6 +1,7 @@
 from datetime import timedelta
+from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import or_
 
 from ..constants import APPLICATION_STATUS, RISK_LEVEL, ROLES
@@ -201,6 +202,49 @@ def update_draft_application(app_id: str):
     db.session.commit()
 
     return jsonify({"application": serialize_application(app_rec)}), 200
+
+
+@applications_bp.delete("/applications/<string:app_id>")
+@role_required(ROLES.COLLEGE)
+def withdraw_draft_application(app_id: str):
+    user = get_current_user_record()
+    app_rec = Application.query.filter_by(id=app_id).first()
+    if not app_rec:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    _assert_can_access_application(user, app_rec)
+    if app_rec.status != APPLICATION_STATUS.DRAFT:
+        raise ApiError(
+            "Only Draft applications can be withdrawn",
+            status=400,
+            code="DRAFT_ONLY",
+            details={"status": app_rec.status},
+        )
+
+    record_audit(
+        user_id=user.id,
+        user_role=user.role,
+        action="application.withdrawn",
+        target_type="application",
+        target_id=app_rec.id,
+        before_state={"status": app_rec.status},
+        after_state=None,
+    )
+    upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    document_paths = []
+    for document in app_rec.documents:
+        path = (upload_root / document.stored_name).resolve()
+        try:
+            path.relative_to(upload_root)
+        except ValueError as error:
+            raise ApiError("Invalid stored document path", status=500, code="STORAGE_PATH_INVALID") from error
+        if path.is_file():
+            document_paths.append(path)
+    db.session.delete(app_rec)
+    db.session.commit()
+    for path in document_paths:
+        if path.exists():
+            path.unlink()
+    return jsonify({"ok": True, "id": app_id}), 200
 
 
 @applications_bp.post("/applications/<string:app_id>/submit")
