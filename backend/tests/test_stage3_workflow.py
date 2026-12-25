@@ -210,6 +210,7 @@ def test_override_finding_requires_min_10_chars_reason(app, client):
     app_id = client.post("/api/applications", headers=h_col, json={"type": "B.Tech Intake Revision"}).get_json()[
         "application"
     ]["id"]
+    client.post(f"/api/applications/{app_id}/submit", headers=h_col, json={})
 
     with app.app_context():
         finding = DocumentFinding(

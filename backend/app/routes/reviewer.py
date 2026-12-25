@@ -40,6 +40,13 @@ _reject_schema = RejectApplicationSchema()
 _note_schema = ReviewerNoteSchema()
 
 
+def _get_reviewable_application(app_id: str) -> Application:
+    app_rec = Application.query.filter_by(id=app_id).first()
+    if not app_rec or app_rec.status == APPLICATION_STATUS.DRAFT:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    return app_rec
+
+
 def serialize_finding(finding: DocumentFinding) -> dict:
     return {
         "id": finding.id,
@@ -74,7 +81,9 @@ def serialize_reviewer_note(note: ReviewerNote) -> dict:
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def review_queue():
     user = get_current_user_record()
-    query = Application.query.join(Institution, Application.institution_id == Institution.id)
+    query = Application.query.join(Institution, Application.institution_id == Institution.id).filter(
+        Application.status != APPLICATION_STATUS.DRAFT
+    )
 
     status_filter = request.args.get("status", "").strip()
     if status_filter:
@@ -129,9 +138,7 @@ def review_queue():
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def assign_application(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _assign_schema.load(request.get_json(silent=True) or {})
     target_reviewer_id = payload.get("reviewer_id") or user.id
@@ -170,6 +177,8 @@ def decide_finding(finding_id: str):
     user = get_current_user_record()
     finding = DocumentFinding.query.filter_by(id=finding_id).first()
     if not finding:
+        raise ApiError("Finding not found", status=404, code="NOT_FOUND")
+    if not finding.application or finding.application.status == APPLICATION_STATUS.DRAFT:
         raise ApiError("Finding not found", status=404, code="NOT_FOUND")
 
     payload = _finding_decision_schema.load(request.get_json(silent=True) or {})
@@ -213,9 +222,7 @@ def decide_finding(finding_id: str):
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def add_deficiency(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _add_deficiency_schema.load(request.get_json(silent=True) or {})
     doc_id = payload.get("document_id")
@@ -271,9 +278,7 @@ def add_deficiency(app_id: str):
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def raise_application_query(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _create_query_schema.load(request.get_json(silent=True) or {})
     qry = create_query_message(
@@ -290,9 +295,7 @@ def raise_application_query(app_id: str):
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def approve_application(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _approve_schema.load(request.get_json(silent=True) or {})
     history = transition_application_status(
@@ -326,9 +329,7 @@ def approve_application(app_id: str):
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def reject_application(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _reject_schema.load(request.get_json(silent=True) or {})
     history = transition_application_status(
@@ -361,9 +362,7 @@ def reject_application(app_id: str):
 @reviewer_bp.get("/applications/<string:app_id>/notes")
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def list_reviewer_notes(app_id: str):
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     notes = (
         ReviewerNote.query.filter_by(application_id=app_id)
@@ -377,9 +376,7 @@ def list_reviewer_notes(app_id: str):
 @role_required(ROLES.REVIEWER, ROLES.ADMIN)
 def add_reviewer_note(app_id: str):
     user = get_current_user_record()
-    app_rec = Application.query.filter_by(id=app_id).first()
-    if not app_rec:
-        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    app_rec = _get_reviewable_application(app_id)
 
     payload = _note_schema.load(request.get_json(silent=True) or {})
     note = ReviewerNote(
@@ -410,6 +407,8 @@ def update_reviewer_note(note_id: str):
     user = get_current_user_record()
     note = ReviewerNote.query.filter_by(id=note_id).first()
     if not note:
+        raise ApiError("Reviewer note not found", status=404, code="NOT_FOUND")
+    if not note.application or note.application.status == APPLICATION_STATUS.DRAFT:
         raise ApiError("Reviewer note not found", status=404, code="NOT_FOUND")
     if user.role == ROLES.REVIEWER and note.reviewer_id != user.id:
         raise ApiError("Not authorized", status=403, code="FORBIDDEN")

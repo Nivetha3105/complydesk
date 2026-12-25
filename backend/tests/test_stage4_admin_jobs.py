@@ -118,6 +118,42 @@ def test_admin_endpoints_enforce_admin_role(client):
     assert client.get("/api/admin/users", headers=h_rev).status_code == 403
 
 
+def test_reviewer_endpoints_exclude_draft_applications(client):
+    h_col = _login_headers(client, "col@s4.in")
+    h_rev = _login_headers(client, "rev@s4.in")
+    created = client.post(
+        "/api/applications",
+        headers=h_col,
+        json={"type": "Draft application"},
+    )
+    app_id = created.get_json()["application"]["id"]
+
+    queue = client.get("/api/reviewer/queue?status=Draft", headers=h_rev)
+    assert queue.status_code == 200
+    assert queue.get_json()["pagination"]["total"] == 0
+    assert client.get(f"/api/applications/{app_id}", headers=h_rev).status_code == 404
+    assert client.get(f"/api/reviewer/applications/{app_id}/notes", headers=h_rev).status_code == 404
+    assert client.post(f"/api/reviewer/applications/{app_id}/assign", headers=h_rev, json={}).status_code == 404
+
+
+def test_admin_email_reminder_requires_smtp_configuration(client, app):
+    app.config["SMTP_HOST"] = ""
+    app.config["SMTP_FROM_ADDRESS"] = ""
+    h_adm = _login_headers(client, "adm@s4.in")
+
+    response = client.post(
+        "/api/admin/reminders",
+        headers=h_adm,
+        json={
+            "institution_id": "inst-s4",
+            "message": "Review {college} deadline {deadline} ({days_left} days).",
+            "channels": ["email"],
+        },
+    )
+    assert response.status_code == 503
+    assert response.get_json()["code"] == "EMAIL_NOT_CONFIGURED"
+
+
 def test_admin_dashboard_crud_users_audit_and_reports(client):
     h_adm = _login_headers(client, "adm@s4.in")
 

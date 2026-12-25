@@ -1,13 +1,30 @@
-from marshmallow import Schema, fields, validate
+from marshmallow import Schema, ValidationError, fields, validates_schema, validate
 
 from ..constants import ROLES
 
 
 class SendReminderSchema(Schema):
     institution_id = fields.Str(load_default=None, allow_none=True)
+    institution_ids = fields.List(fields.Str(), load_default=list)
     application_id = fields.Str(load_default=None, allow_none=True)
     deficiency_id = fields.Str(load_default=None, allow_none=True)
     message = fields.Str(required=True, validate=validate.Length(min=3, max=1000))
+    channels = fields.List(
+        fields.Str(validate=validate.OneOf(["in_app", "email"])),
+        load_default=["in_app"],
+        validate=validate.Length(min=1),
+    )
+
+    @validates_schema
+    def validate_target(self, data, **kwargs):
+        institution_target = bool(data.get("institution_id") or data.get("institution_ids"))
+        target_count = sum(bool(data.get(key)) for key in ("institution_id", "application_id"))
+        target_count += bool(data.get("institution_ids"))
+        target_count += bool(data.get("deficiency_id") and not data.get("application_id"))
+        if target_count > 1:
+            raise ValidationError("Choose only one reminder target.")
+        if institution_target and data.get("deficiency_id"):
+            raise ValidationError("A deficiency reminder must target its application or deficiency.")
 
 
 class AlertRuleCreateSchema(Schema):

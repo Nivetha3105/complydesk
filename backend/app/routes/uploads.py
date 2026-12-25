@@ -29,6 +29,9 @@ def _save_document_for_application(*, user, application_id: str, document_type: 
     if not app_rec:
         raise ApiError("Application not found", status=404, code="NOT_FOUND")
 
+    if user.role == ROLES.REVIEWER and app_rec.status == APPLICATION_STATUS.DRAFT:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+
     if user.role == ROLES.COLLEGE:
         owns = app_rec.college_user_id == user.id or (
             user.institution_id is not None and app_rec.institution_id == user.institution_id
@@ -169,6 +172,8 @@ def download_document(doc_id: str):
         raise ApiError("Document not found", status=404, code="NOT_FOUND")
 
     app_rec = Application.query.filter_by(id=doc.application_id).first()
+    if user.role == ROLES.REVIEWER and app_rec and app_rec.status == APPLICATION_STATUS.DRAFT:
+        raise ApiError("Document not found", status=404, code="NOT_FOUND")
     if user.role == ROLES.COLLEGE and app_rec:
         owns = app_rec.college_user_id == user.id or (
             user.institution_id is not None and app_rec.institution_id == user.institution_id

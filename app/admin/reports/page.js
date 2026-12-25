@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Printer } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -63,14 +63,16 @@ export default function Reports() {
         ];
 
   return (
-    <div className="space-y-4">
-      <Breadcrumbs />
-      <div>
-        <h1 className="text-2xl font-bold">Reports</h1>
-        <p className="text-sm text-muted-foreground">Pick a report type and range, preview it, then export.</p>
+    <div className="report-page space-y-4">
+      <div className="no-print space-y-4">
+        <Breadcrumbs />
+        <div>
+          <h1 className="text-2xl font-bold">Reports</h1>
+          <p className="text-sm text-muted-foreground">Pick a report type and range, preview it, then export.</p>
+        </div>
       </div>
 
-      <div className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" role="search">
+      <div className="no-print grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" role="search">
         <div>
           <Label htmlFor="rep-type">Report type</Label>
           <select
@@ -96,6 +98,9 @@ export default function Reports() {
           <Button onClick={preview} variant="outline" className="min-h-[44px] flex-1">
             {loading ? <Spinner /> : 'Preview'}
           </Button>
+          <Button type="button" variant="outline" className="min-h-[44px] flex-1" onClick={() => window.print()} disabled={!rows?.length}>
+            <Printer className="mr-2 h-4 w-4" aria-hidden /> Print
+          </Button>
           <ExportButton rows={rows || []} columns={columns} filename={`${type}-report`} className="flex-1" />
         </div>
       </div>
@@ -109,8 +114,14 @@ export default function Reports() {
           description="No rows in the selected range. Adjust the filters and try again."
         />
       ) : (
-        <>
-          <p className="text-xs text-muted-foreground">Preview — first 50 of {rows.length} rows.</p>
+        <section className="report-print-area">
+          <div className="mb-4">
+            <h1 className="text-2xl font-bold">ComplyDesk {type === 'applications' ? 'Applications' : 'Deficiencies'} Report</h1>
+            <p className="text-sm text-muted-foreground">
+              Generated {new Date().toLocaleDateString('en-IN')} · {rows.length} rows
+            </p>
+          </div>
+          <p className="no-print text-xs text-muted-foreground">Preview — first 50 of {rows.length} rows.</p>
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
@@ -121,8 +132,8 @@ export default function Reports() {
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, 50).map((r, i) => (
-                  <tr key={r.id || i} className="border-t border-border">
+                {rows.map((r, i) => (
+                  <tr key={r.id || i} className={`border-t border-border ${i >= 50 ? 'report-extra-row' : ''}`}>
                     {columns.map((c) => {
                       const v = typeof c.accessor === 'function' ? c.accessor(r) : r[c.accessor];
                       return <td key={c.header} className="whitespace-nowrap p-3">{v}</td>;
@@ -132,7 +143,7 @@ export default function Reports() {
               </tbody>
             </table>
           </div>
-        </>
+        </section>
       )}
     </div>
   );

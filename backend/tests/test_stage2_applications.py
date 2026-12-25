@@ -166,6 +166,7 @@ def test_ownership_isolation_and_list_filters(client, app):
     app2_id = client.post("/api/applications", headers=h2, json={"type": "Diploma Course Addition"}).get_json()[
         "application"
     ]["id"]
+    client.post(f"/api/applications/{app2_id}/submit", headers=h2, json={})
 
     # College 1 sees only its own application
     list1 = client.get("/api/applications?page=1&page_size=10", headers=h1).get_json()
@@ -184,8 +185,9 @@ def test_ownership_isolation_and_list_filters(client, app):
     assert rev_list["pagination"]["total"] == 1
     assert rev_list["items"][0]["id"] == app2_id
 
-    search_res = client.get("/api/search?q=Demo%20College%201", headers=h_rev).get_json()
-    assert any(a["id"] == app1_id for a in search_res["applications"])
+    search_res = client.get("/api/search?q=Demo%20College%202", headers=h_rev).get_json()
+    assert any(a["id"] == app2_id for a in search_res["applications"])
+    assert all(a["id"] != app1_id for a in search_res["applications"])
 
 
 def test_upload_validation_and_download_ownership(client):

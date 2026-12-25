@@ -1,8 +1,9 @@
 import csv
 import io
 import uuid
+from datetime import timezone
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 from sqlalchemy import or_
 
 from ..constants import APPLICATION_STATUS, DEFICIENCY_STATUS, NOTIFICATION_TYPE, RISK_LEVEL, ROLES
@@ -23,6 +24,7 @@ from ..schemas.admin import (
     SendReminderSchema,
 )
 from ..services.notifications import create_notification
+from ..services.email import send_email
 from ..utils.audit import record_audit
 from ..utils.auth import get_current_user_record, role_required
 from ..utils.errors import ApiError
@@ -238,61 +240,140 @@ def compliance_monitor():
 def send_reminder():
     admin_user = get_current_user_record()
     payload = _reminder_schema.load(request.get_json(silent=True) or {})
-    message = payload["message"].strip()
+    message_template = payload["message"].strip()
+    channels = payload["channels"]
+    institution_ids = list(dict.fromkeys(payload.get("institution_ids") or []))
 
-    target_users: list[User] = []
+    recipients_by_institution: dict[str, list[User]] = {}
     app_id = payload.get("application_id")
     def_id = payload.get("deficiency_id")
     inst_id = payload.get("institution_id")
 
-    if app_id:
-        app_rec = Application.query.filter_by(id=app_id).first()
-        if not app_rec:
-            raise ApiError("Application not found", status=404, code="NOT_FOUND")
-        if app_rec.college_user and app_rec.college_user.is_active:
-            target_users.append(app_rec.college_user)
+    if institution_ids:
+        institutions = Institution.query.filter(Institution.id.in_(institution_ids)).all()
+        if len(institutions) != len(institution_ids):
+            raise ApiError("One or more institutions were not found", status=404, code="NOT_FOUND")
+        for inst in institutions:
+            recipients_by_institution[inst.id] = [
+                user for user in inst.users.all() if user.role == ROLES.COLLEGE and user.is_active
+            ]
     elif inst_id:
         inst = Institution.query.filter_by(id=inst_id).first()
         if not inst:
             raise ApiError("Institution not found", status=404, code="NOT_FOUND")
-        target_users = [u for u in inst.users.all() if u.role == ROLES.COLLEGE and u.is_active]
+        recipients_by_institution[inst.id] = [
+            user for user in inst.users.all() if user.role == ROLES.COLLEGE and user.is_active
+        ]
+    elif app_id:
+        app_rec = Application.query.filter_by(id=app_id).first()
+        if not app_rec:
+            raise ApiError("Application not found", status=404, code="NOT_FOUND")
+        if app_rec.college_user and app_rec.college_user.is_active:
+            recipients_by_institution.setdefault(app_rec.institution_id, []).append(app_rec.college_user)
+        if def_id:
+            def_rec = Deficiency.query.filter_by(id=def_id, application_id=app_id).first()
+            if not def_rec:
+                raise ApiError("Deficiency not found for this application", status=404, code="NOT_FOUND")
+    elif def_id:
+        def_rec = Deficiency.query.filter_by(id=def_id).first()
+        if not def_rec:
+            raise ApiError("Deficiency not found", status=404, code="NOT_FOUND")
+        app_rec = def_rec.application
+        if app_rec and app_rec.college_user and app_rec.college_user.is_active:
+            recipients_by_institution.setdefault(app_rec.institution_id, []).append(app_rec.college_user)
     else:
         # Target all colleges with open or overdue deficiencies
-        pending_app_ids = {
-            d.application_id
-            for d in Deficiency.query.filter(
-                Deficiency.status.in_([DEFICIENCY_STATUS.OPEN, DEFICIENCY_STATUS.OVERDUE])
-            ).all()
-        }
-        seen = set()
-        for aid in pending_app_ids:
-            app_rec = Application.query.filter_by(id=aid).first()
-            if app_rec and app_rec.college_user and app_rec.college_user.is_active and app_rec.college_user.id not in seen:
-                seen.add(app_rec.college_user.id)
-                target_users.append(app_rec.college_user)
-
-    for recipient in target_users:
-        create_notification(
-            user_id=recipient.id,
-            ntype=NOTIFICATION_TYPE.DEADLINE,
-            title="Compliance reminder from ComplyDesk Admin",
-            message=message,
-            target_type="deficiency" if def_id else "application",
-            application_id=app_id,
-            deficiency_id=def_id,
+        pending = (
+            db.session.query(Institution, User)
+            .join(Application, Application.institution_id == Institution.id)
+            .join(Deficiency, Deficiency.application_id == Application.id)
+            .join(User, User.institution_id == Institution.id)
+            .filter(
+                Deficiency.status.in_([DEFICIENCY_STATUS.OPEN, DEFICIENCY_STATUS.OVERDUE]),
+                User.role == ROLES.COLLEGE,
+                User.is_active.is_(True),
+            )
+            .all()
         )
+        for inst, recipient in pending:
+            recipients_by_institution.setdefault(inst.id, []).append(recipient)
+
+    if "email" in channels and any(recipients_by_institution.values()):
+        if not current_app.config.get("SMTP_HOST") or not current_app.config.get("SMTP_FROM_ADDRESS"):
+            raise ApiError(
+                "Email reminders are unavailable because SMTP is not configured.",
+                status=503,
+                code="EMAIL_NOT_CONFIGURED",
+            )
+
+    recipients_sent = {}
+    for institution_id, recipients in recipients_by_institution.items():
+        inst = Institution.query.filter_by(id=institution_id).first()
+        pending_deficiency = (
+            Deficiency.query.join(Application)
+            .filter(
+                Application.institution_id == institution_id,
+                Deficiency.status.in_([DEFICIENCY_STATUS.OPEN, DEFICIENCY_STATUS.OVERDUE]),
+            )
+            .order_by(Deficiency.due_date.asc())
+            .first()
+        )
+        selected_deficiency = Deficiency.query.filter_by(id=def_id).first() if def_id else None
+        due_date = (
+            selected_deficiency.due_date
+            if selected_deficiency
+            else pending_deficiency.due_date
+            if pending_deficiency
+            else None
+        )
+        if due_date is None:
+            deadline_query = Application.query.filter(
+                Application.institution_id == institution_id,
+                Application.deadline_at.isnot(None),
+            )
+            if app_id:
+                deadline_query = deadline_query.filter(Application.id == app_id)
+            nearest_deadline = deadline_query.order_by(Application.deadline_at.asc()).first()
+            due_date = nearest_deadline.deadline_at if nearest_deadline else None
+        if due_date and due_date.tzinfo is None:
+            due_date = due_date.replace(tzinfo=timezone.utc)
+        days_left = str((due_date.date() - utcnow().date()).days) if due_date else "N/A"
+        formatted_deadline = due_date.date().isoformat() if due_date else "Not available"
+        rendered_message = (
+            message_template.replace("{college}", inst.name if inst else institution_id)
+            .replace("{deadline}", formatted_deadline)
+            .replace("{days_left}", days_left)
+        )
+        for recipient in {user.id: user for user in recipients}.values():
+            recipients_sent[recipient.id] = recipient
+            if "in_app" in channels:
+                create_notification(
+                    user_id=recipient.id,
+                    ntype=NOTIFICATION_TYPE.DEADLINE,
+                    title="Compliance reminder from ComplyDesk Admin",
+                    message=rendered_message,
+                    target_type="deficiency" if def_id else "application",
+                    application_id=app_id,
+                    deficiency_id=def_id,
+                )
+            if "email" in channels:
+                send_email(
+                    recipient=recipient.email,
+                    subject="Compliance reminder from ComplyDesk Admin",
+                    body=rendered_message,
+                )
 
     record_audit(
         user_id=admin_user.id,
         user_role=admin_user.role,
         action="admin.reminder_sent",
         target_type="notification_batch",
-        target_id=app_id or inst_id or "pending_colleges",
+        target_id=app_id or def_id or inst_id or ",".join(institution_ids) or "pending_colleges",
         before_state=None,
-        after_state={"sent_count": len(target_users), "message": message},
+        after_state={"sent_count": len(recipients_sent), "channels": channels, "message": message_template},
     )
     db.session.commit()
-    return jsonify({"sent_count": len(target_users), "recipient_ids": [u.id for u in target_users]}), 200
+    return jsonify({"sent_count": len(recipients_sent), "recipient_ids": list(recipients_sent)}), 200
 
 
 @admin_bp.post("/jobs/run")

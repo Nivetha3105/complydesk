@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
 
-from ..constants import ROLES
+from ..constants import APPLICATION_STATUS, ROLES
 from ..extensions import db
 from ..models.application import Application
 from ..models.workflow import QueryMessage
@@ -18,6 +18,8 @@ _create_query_schema = CreateQuerySchema()
 
 
 def _assert_app_access(user, app_rec: Application):
+    if user.role == ROLES.REVIEWER and app_rec.status == APPLICATION_STATUS.DRAFT:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
     if user.role == ROLES.COLLEGE:
         owns = app_rec.college_user_id == user.id or (
             user.institution_id is not None and app_rec.institution_id == user.institution_id
@@ -39,6 +41,8 @@ def list_queries():
                 Application.institution_id == user.institution_id,
             )
         )
+    elif user.role == ROLES.REVIEWER:
+        query = query.filter(Application.status != APPLICATION_STATUS.DRAFT)
 
     app_id = request.args.get("application_id", "").strip()
     if app_id:

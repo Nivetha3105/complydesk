@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
 
-from ..constants import DEFICIENCY_STATUS, NOTIFICATION_TYPE, ROLES
+from ..constants import APPLICATION_STATUS, DEFICIENCY_STATUS, NOTIFICATION_TYPE, ROLES
 from ..extensions import db
 from ..models.application import Application
 from ..models.document import Document
@@ -56,6 +56,8 @@ def list_deficiencies():
                 Application.institution_id == user.institution_id,
             )
         )
+    elif user.role == ROLES.REVIEWER:
+        query = query.filter(Application.status != APPLICATION_STATUS.DRAFT)
 
     app_id = request.args.get("application_id", "").strip()
     if app_id:
@@ -152,6 +154,10 @@ def close_deficiency(def_id: str):
     user = get_current_user_record()
     def_rec = Deficiency.query.filter_by(id=def_id).first()
     if not def_rec:
+        raise ApiError("Deficiency not found", status=404, code="NOT_FOUND")
+    if user.role == ROLES.REVIEWER and (
+        not def_rec.application or def_rec.application.status == APPLICATION_STATUS.DRAFT
+    ):
         raise ApiError("Deficiency not found", status=404, code="NOT_FOUND")
 
     payload = _close_schema.load(request.get_json(silent=True) or {})

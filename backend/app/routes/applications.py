@@ -60,6 +60,8 @@ def _scoped_applications_query(user):
                 Application.institution_id == user.institution_id,
             )
         )
+    elif user.role == ROLES.REVIEWER:
+        query = query.filter(Application.status != APPLICATION_STATUS.DRAFT)
     return query
 
 
@@ -283,6 +285,8 @@ def get_application_detail(app_id: str):
     app_rec = Application.query.filter_by(id=app_id).first()
     if not app_rec:
         raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    if user.role == ROLES.REVIEWER and app_rec.status == APPLICATION_STATUS.DRAFT:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
     _assert_can_access_application(user, app_rec)
 
     from ..routes.reviewer import serialize_finding
@@ -309,6 +313,8 @@ def get_application_history(app_id: str):
     user = get_current_user_record()
     app_rec = Application.query.filter_by(id=app_id).first()
     if not app_rec:
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    if user.role == ROLES.REVIEWER and app_rec.status == APPLICATION_STATUS.DRAFT:
         raise ApiError("Application not found", status=404, code="NOT_FOUND")
     _assert_can_access_application(user, app_rec)
 
