@@ -21,7 +21,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner, ErrorState } from '@/components/shared/States';
-import { reviewerApi } from '@/lib/api/client';
+import { reviewerApi, USE_MOCK } from '@/lib/api/client';
 import { useAuth } from '@/lib/AuthContext';
 import { useOffline } from '@/lib/useOffline';
 import { useToast } from '@/hooks/use-toast';
@@ -137,6 +137,17 @@ export default function ReviewWorkspace() {
     if (saved) setNotesSaved(true);
   };
 
+  const handleValidate = async () => {
+    const result = await run(
+      () => reviewerApi.validateApplication(id),
+      'Completeness and consistency checks completed'
+    );
+    if (result) {
+      setApp((current) => ({ ...current, ...result.application }));
+      setFindings(result.findings);
+    }
+  };
+
   const handleApprove = async () => {
     const updated = await run(() => reviewerApi.approveApplication(user, id), 'Application approved');
     if (updated) {
@@ -206,6 +217,11 @@ export default function ReviewWorkspace() {
       <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={handleSaveNotes} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <Save className="mr-1 h-4 w-4" aria-hidden /> {notesSaved ? 'Notes saved' : 'Save notes'}
       </Button>
+      {!USE_MOCK && (
+        <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={handleValidate} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
+          <Brain className="mr-1 h-4 w-4" aria-hidden /> Run / re-run checks
+        </Button>
+      )}
       <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setDeficiencyOpen(true)} disabled={busy || offline} title={offline ? 'Unavailable offline' : undefined} aria-disabled={offline}>
         <AlertTriangle className="mr-1 h-4 w-4 text-warning" aria-hidden /> Add deficiency
       </Button>

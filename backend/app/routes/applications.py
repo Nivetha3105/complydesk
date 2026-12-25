@@ -22,6 +22,7 @@ from ..utils.auth import get_current_user_record, role_required
 from ..utils.errors import ApiError
 from ..utils.pagination import paginate_query, parse_pagination_args
 from ..utils.time import utcnow
+from ..validation import run_application_validation
 
 applications_bp = Blueprint("applications", __name__)
 
@@ -72,6 +73,14 @@ def _assert_can_access_application(user, app_rec: Application):
         )
         if not owns:
             raise ApiError("Not authorized", status=403, code="FORBIDDEN")
+
+
+def _get_application_for_validation(user, app_id: str) -> Application:
+    app_rec = Application.query.filter_by(id=app_id).first()
+    if not app_rec or (user.role == ROLES.REVIEWER and app_rec.status == APPLICATION_STATUS.DRAFT):
+        raise ApiError("Application not found", status=404, code="NOT_FOUND")
+    _assert_can_access_application(user, app_rec)
+    return app_rec
 
 
 @applications_bp.get("/applications")
@@ -265,6 +274,13 @@ def submit_application(app_id: str):
         actor=user,
         reason=payload.get("reason") or "Submitted by college",
     )
+    if app_rec.findings:
+        history = transition_application_status(
+            app_rec,
+            APPLICATION_STATUS.AI_VALIDATION,
+            actor=user,
+            reason="Previously saved completeness and consistency checks are ready for review",
+        )
     db.session.commit()
 
     return (
@@ -276,6 +292,56 @@ def submit_application(app_id: str):
         ),
         200,
     )
+
+
+@applications_bp.post("/applications/<string:app_id>/validate")
+@role_required(ROLES.COLLEGE, ROLES.REVIEWER, ROLES.ADMIN)
+def validate_application(app_id: str):
+    user = get_current_user_record()
+    app_rec = _get_application_for_validation(user, app_id)
+    if app_rec.status in (APPLICATION_STATUS.APPROVED, APPLICATION_STATUS.REJECTED):
+        raise ApiError(
+            "Finalized applications cannot be validated",
+            status=400,
+            code="APPLICATION_FINALIZED",
+        )
+
+    previous_status = app_rec.status
+    findings, passed = run_application_validation(app_rec, user)
+    record_audit(
+        user_id=user.id,
+        user_role=user.role,
+        action="application.validation_run",
+        target_type="application",
+        target_id=app_rec.id,
+        before_state={"status": previous_status},
+        after_state={
+            "status": app_rec.status,
+            "finding_count": len(findings),
+            "passed": passed,
+        },
+    )
+    db.session.commit()
+
+    from ..routes.reviewer import serialize_finding
+
+    return jsonify(
+        {
+            "application": serialize_application(app_rec),
+            "findings": [serialize_finding(finding) for finding in findings],
+            "passed": passed,
+        }
+    ), 200
+
+
+@applications_bp.get("/applications/<string:app_id>/findings")
+@role_required(ROLES.COLLEGE, ROLES.REVIEWER, ROLES.ADMIN)
+def get_application_findings(app_id: str):
+    user = get_current_user_record()
+    app_rec = _get_application_for_validation(user, app_id)
+    from ..routes.reviewer import serialize_finding
+
+    return jsonify({"items": [serialize_finding(finding) for finding in app_rec.findings]}), 200
 
 
 @applications_bp.get("/applications/<string:app_id>")

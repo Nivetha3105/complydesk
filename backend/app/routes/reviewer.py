@@ -48,6 +48,28 @@ def _get_reviewable_application(app_id: str) -> Application:
 
 
 def serialize_finding(finding: DocumentFinding) -> dict:
+    matched_fields = finding.matched_fields or []
+    missing_fields = finding.missing_fields or []
+
+    def field_value(*keys):
+        return next(
+            (
+                field.get("value")
+                for field in matched_fields
+                if isinstance(field, dict) and field.get("key") in keys
+            ),
+            None,
+        )
+
+    signature_keys = {"signature", "principal_signature"}
+    has_signature = any(
+        isinstance(field, dict) and field.get("key") in signature_keys
+        for field in matched_fields
+    )
+    signature_missing = any(
+        isinstance(field, dict) and field.get("key") in signature_keys
+        for field in missing_fields
+    )
     return {
         "id": finding.id,
         "application_id": finding.application_id,
@@ -56,8 +78,13 @@ def serialize_finding(finding: DocumentFinding) -> dict:
         "result": finding.result,
         "confidence_score": finding.confidence_score,
         "explanation": finding.explanation,
-        "matched_fields": finding.matched_fields or [],
-        "missing_fields": finding.missing_fields or [],
+        "matched_fields": matched_fields,
+        "missing_fields": missing_fields,
+        "extracted_fields": {
+            "name": field_value("institution_name"),
+            "date": field_value("document_date", "issue_date", "registration_date", "sworn_date", "valid_until"),
+            "signature_present": True if has_signature else False if signature_missing else None,
+        },
         "reviewer_decision": finding.reviewer_decision,
         "override_reason": finding.override_reason,
         "reviewed_by_id": finding.reviewed_by_id,

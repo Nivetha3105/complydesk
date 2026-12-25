@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Camera, Check, FileText, Loader2, R
 import { Breadcrumbs } from '@/components/shell/Breadcrumbs';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/States';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -45,6 +46,10 @@ export default function NewCollegeApplicationPage() {
   const [course, setCourse] = useState('');
   const [intake, setIntake] = useState('2026-27');
   const [documents, setDocuments] = useState([]);
+  const [findings, setFindings] = useState([]);
+  const [validationState, setValidationState] = useState('idle');
+  const [validationError, setValidationError] = useState('');
+  const [validationPassed, setValidationPassed] = useState(false);
   const [documentType, setDocumentType] = useState(REQUIRED_DOCUMENTS[0]);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -65,6 +70,22 @@ export default function NewCollegeApplicationPage() {
     setCourse(saved.course || '');
     setIntake(saved.intake || '2026-27');
     setDocuments(saved.documents || []);
+    if (saved.applicationId && saved.step === 3 && collegeApi.validationAvailable) {
+      setValidationState('loading');
+      collegeApi.getFindings(saved.applicationId).then((response) => {
+        if (!response.ok) {
+          setValidationError(response.error);
+          setValidationState('error');
+          return;
+        }
+        setFindings(response.data);
+        setValidationPassed(response.data.length > 0 && response.data.every((finding) => finding.result === 'Found'));
+        setValidationState(response.data.length ? 'complete' : 'idle');
+      }).catch((error) => {
+        setValidationError(error.message);
+        setValidationState('error');
+      });
+    }
   }, []);
 
   const payload = {
@@ -121,6 +142,31 @@ export default function NewCollegeApplicationPage() {
     return true;
   };
 
+  const runValidation = async (targetId = applicationId) => {
+    if (!collegeApi.validationAvailable) return;
+    if (!targetId) {
+      setValidationError('Save the course and intake before validating documents.');
+      setValidationState('error');
+      return;
+    }
+    setValidationState('loading');
+    setValidationError('');
+    const response = await collegeApi.validateApplication(targetId);
+    if (!response.ok) {
+      setValidationError(response.error);
+      setValidationState('error');
+      toast({ title: 'Validation failed', description: response.error, variant: 'destructive' });
+      return;
+    }
+    setFindings(response.data.findings);
+    setValidationPassed(response.data.passed);
+    setValidationState('complete');
+    toast({
+      title: 'Completeness and consistency checks completed',
+      description: response.data.passed ? 'All configured document rules passed.' : 'Review the missing or mismatched fields below.',
+    });
+  };
+
   const goNext = async () => {
     if (step === 1) {
       if (!course.trim() || !intake.trim()) {
@@ -128,6 +174,12 @@ export default function NewCollegeApplicationPage() {
         return;
       }
       if (!(await saveProgress())) return;
+    }
+    if (step === 2) {
+      if (!(await saveProgress())) return;
+      setStep(3);
+      await runValidation(applicationId);
+      return;
     }
     setStep((current) => Math.min(current + 1, STEPS.length - 1));
   };
@@ -317,27 +369,74 @@ export default function NewCollegeApplicationPage() {
 
           {step === 3 && (
             <div className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 sm:flex-row">
-                <AlertCircle className="h-5 w-5 shrink-0 text-warning" />
-                <div>
-                  <h3 className="font-semibold">AI validation not available</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    The backend does not provide a document validation endpoint yet. No results, confidence scores, or explanations have been generated.
-                  </p>
+              {collegeApi.validationAvailable ? (
+                <div className="space-y-3" aria-live="polite">
+                  {validationState === 'loading' && (
+                    <div className="flex items-center gap-2 rounded-lg border border-border p-4 text-sm" role="status">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Running configured completeness and consistency checks…
+                    </div>
+                  )}
+                  {validationState === 'error' && (
+                    <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" role="alert">
+                      <p className="text-sm">{validationError || 'Validation could not be completed.'}</p>
+                      <Button type="button" variant="outline" onClick={() => runValidation()}>
+                        <RefreshCw className="mr-2 h-4 w-4" /> Retry validation
+                      </Button>
+                    </div>
+                  )}
+                  {validationState === 'idle' && (
+                    <EmptyState
+                      title="No validation results yet"
+                      description="Run the configured checks to review document completeness and consistency."
+                    />
+                  )}
+                  {validationState === 'complete' && (
+                    <>
+                      <div className={`rounded-lg border p-3 text-sm ${validationPassed ? 'border-success/40 bg-success/5' : 'border-warning/40 bg-warning/10'}`}>
+                        {validationPassed
+                          ? 'All configured document rules passed.'
+                          : 'Some required documents or fields are missing or inconsistent. Review the findings before submitting.'}
+                      </div>
+                      {findings.map((finding) => (
+                        <article key={finding.id} className="space-y-2 rounded-xl border border-border bg-card p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="font-semibold">{finding.documentType}</h3>
+                            <div className="flex items-center gap-2">
+                              <StatusBadge status={finding.result} />
+                              <span className="font-mono text-xs text-muted-foreground">{finding.confidence}% confidence</span>
+                            </div>
+                          </div>
+                          <p className="text-sm text-muted-foreground">{finding.explanation}</p>
+                          {!!finding.missingFields?.length && (
+                            <p className="text-xs text-destructive">
+                              Missing: {finding.missingFields.map((field) => field.label || field.key || field).join(', ')}
+                            </p>
+                          )}
+                        </article>
+                      ))}
+                    </>
+                  )}
                 </div>
-              </div>
-              <EmptyState title="No validation results" description="Uploaded documents are stored, but automatic checks cannot run yet." />
+              ) : (
+                <div className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 sm:flex-row">
+                  <AlertCircle className="h-5 w-5 shrink-0 text-warning" />
+                  <div>
+                    <h3 className="font-semibold">Validation not available in mock mode</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      No validation results, confidence scores, or explanations have been generated. Use real mode to run the backend completeness and consistency checks.
+                    </p>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => setStep(2)}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Re-upload documents
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => toast({ title: 'Validation not available', description: 'The backend has no validation endpoint yet.', variant: 'destructive' })}
-                >
-                  <RefreshCw className="mr-2 h-4 w-4" /> Re-run validation
-                </Button>
+                {collegeApi.validationAvailable && (
+                  <Button type="button" variant="outline" onClick={() => runValidation()} disabled={validationState === 'loading'}>
+                    <RefreshCw className="mr-2 h-4 w-4" /> Re-run validation
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -350,10 +449,12 @@ export default function NewCollegeApplicationPage() {
                 <div><p className="text-xs text-muted-foreground">Intake</p><p className="font-medium">{intake || '—'}</p></div>
                 <div><p className="text-xs text-muted-foreground">Documents</p><p className="font-medium">{documents.length} uploaded</p></div>
               </div>
-              <div className="rounded-lg border border-warning/40 bg-warning/10 p-4">
-                <p className="font-semibold">AI validation not available</p>
-                <p className="mt-1 text-sm text-muted-foreground">Review your uploaded documents manually before submitting. The system has not evaluated them.</p>
-              </div>
+              {!collegeApi.validationAvailable && (
+                <div className="rounded-lg border border-warning/40 bg-warning/10 p-4">
+                  <p className="font-semibold">Validation not available in mock mode</p>
+                  <p className="mt-1 text-sm text-muted-foreground">The system has not evaluated your documents. Review them manually before submitting.</p>
+                </div>
+              )}
               <p className="text-sm text-muted-foreground">Submitting sends this application to the reviewer workflow.</p>
             </div>
           )}
@@ -384,7 +485,7 @@ export default function NewCollegeApplicationPage() {
         open={confirmSubmit}
         onOpenChange={setConfirmSubmit}
         title="Submit this application?"
-        description={`Submit ${applicationId || 'this application'} to the reviewer workflow? AI validation is not available; no automated results will be included.`}
+        description={`Submit ${applicationId || 'this application'} to the reviewer workflow?${collegeApi.validationAvailable && validationState === 'complete' ? ' The latest completeness and consistency findings will be included.' : ''}`}
         confirmLabel="Submit application"
         busy={submitting}
         onConfirm={submit}

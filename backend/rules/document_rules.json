@@ -11,44 +11,118 @@
     {
       "document_type": "Land Ownership Proof",
       "is_required": true,
-      "required_fields": ["survey_number", "area_acres", "trust_name", "registration_date"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "survey_number", "area_acres", "trust_name", "registration_date"],
       "keywords": ["land", "deed", "lease", "survey", "acres", "revenue"],
-      "validity_days": 3650
+      "validity_days": 3650,
+      "validity_period_months": 120,
+      "issue_date_aliases": ["registration date", "issue date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name", "trust name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["registration date", "issue date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "signatory"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "sub registrar", "registrar", "revenue department"]},
+        {"key": "survey_number", "label": "Survey number", "aliases": ["survey number", "survey no"]},
+        {"key": "area_acres", "label": "Land area", "aliases": ["area acres", "area in acres", "acres"]},
+        {"key": "trust_name", "label": "Trust name", "aliases": ["trust name", "name of trust"]}
+      ]
     },
     {
       "document_type": "Building Plan Approval",
       "is_required": true,
-      "required_fields": ["approval_number", "built_up_area_sqm", "authority_name", "issue_date"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "approval_number", "built_up_area_sqm"],
       "keywords": ["building plan", "municipal", "sanctioned", "sq.m", "floor"],
-      "validity_days": 1825
+      "validity_days": 1825,
+      "validity_period_months": 60,
+      "issue_date_aliases": ["issue date", "approval date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["issue date", "approval date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "signatory"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "municipal corporation", "municipality", "planning authority"]},
+        {"key": "approval_number", "label": "Approval number", "aliases": ["approval number", "approval no", "sanction number"]},
+        {"key": "built_up_area_sqm", "label": "Built-up area", "aliases": ["built up area", "built-up area", "built up area sqm", "sq.m"]}
+      ]
     },
     {
       "document_type": "Fire Safety Certificate",
       "is_required": true,
-      "required_fields": ["noc_number", "valid_until", "fire_officer_seal", "block_coverage"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "noc_number", "valid_until", "fire_officer_seal", "block_coverage"],
       "keywords": ["fire", "noc", "safety", "extinguisher", "valid"],
-      "validity_days": 365
+      "validity_days": 365,
+      "validity_period_months": 12,
+      "issue_date_aliases": ["issue date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["issue date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "signatory"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "fire department", "fire officer"]},
+        {"key": "noc_number", "label": "NOC number", "aliases": ["noc number", "noc no", "certificate number"]},
+        {"key": "valid_until", "label": "Valid until date", "aliases": ["valid until", "valid through", "expiry date", "expires on"]},
+        {"key": "fire_officer_seal", "label": "Fire officer seal indicator", "aliases": ["fire officer seal", "fire officer", "official seal"]},
+        {"key": "block_coverage", "label": "Block coverage", "aliases": ["block coverage", "blocks covered", "block"]}
+      ]
     },
     {
       "document_type": "Faculty List",
       "is_required": true,
-      "required_fields": ["department", "cadre_ratio", "phd_count", "principal_signature"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "department", "cadre_ratio", "phd_count", "principal_signature"],
       "keywords": ["faculty", "professor", "assistant professor", "cadre", "qualification"],
-      "validity_days": 365
+      "validity_days": 365,
+      "validity_period_months": 12,
+      "issue_date_aliases": ["issue date", "prepared date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["prepared date", "issue date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "signatory"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "principal", "registrar"]},
+        {"key": "department", "label": "Department", "aliases": ["department", "department name"]},
+        {"key": "cadre_ratio", "label": "Cadre ratio", "aliases": ["cadre ratio", "faculty cadre", "student faculty ratio"]},
+        {"key": "phd_count", "label": "PhD count", "aliases": ["phd count", "number of phd", "ph.d count"]},
+        {"key": "principal_signature", "label": "Principal signature indicator", "aliases": ["principal signature", "signed by principal"]}
+      ]
     },
     {
       "document_type": "Financial Statement",
       "is_required": true,
-      "required_fields": ["audited_fy", "ca_membership_no", "corpus_fund", "balance_sheet"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "audited_fy", "ca_membership_no", "corpus_fund", "balance_sheet"],
       "keywords": ["audited", "chartered accountant", "balance sheet", "income", "expenditure"],
-      "validity_days": 365
+      "validity_days": 365,
+      "validity_period_months": 12,
+      "issue_date_aliases": ["audit date", "issue date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["audit date", "issue date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "signatory"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "chartered accountant", "auditor", "ca membership"]},
+        {"key": "audited_fy", "label": "Audited financial year", "aliases": ["audited fy", "financial year", "fiscal year"]},
+        {"key": "ca_membership_no", "label": "CA membership number", "aliases": ["ca membership no", "membership number", "membership no"]},
+        {"key": "corpus_fund", "label": "Corpus fund", "aliases": ["corpus fund", "corpus"]},
+        {"key": "balance_sheet", "label": "Balance sheet", "aliases": ["balance sheet"]}
+      ]
     },
     {
       "document_type": "Affidavit",
       "is_required": true,
-      "required_fields": ["notary_stamp", "deponent_name", "institution_name", "sworn_date"],
+      "required_fields": ["institution_name", "document_date", "signature", "issuing_authority", "notary_stamp", "deponent_name", "sworn_date"],
       "keywords": ["affidavit", "sworn", "notary", "undertaking", "solemnly"],
-      "validity_days": 365
+      "validity_days": 365,
+      "validity_period_months": 12,
+      "issue_date_aliases": ["sworn date", "issue date", "date", "dated"],
+      "validity_date_aliases": ["valid until", "valid through", "expiry date", "expires on"],
+      "field_definitions": [
+        {"key": "institution_name", "label": "Institution name", "aliases": ["institution name", "name of institution", "college name"]},
+        {"key": "document_date", "label": "Document date", "aliases": ["sworn date", "issue date", "date", "dated"]},
+        {"key": "signature", "label": "Signature indicator", "aliases": ["signature", "signed by", "deponent signature"]},
+        {"key": "issuing_authority", "label": "Issuing authority", "aliases": ["issuing authority", "issued by", "notary", "notary public"]},
+        {"key": "notary_stamp", "label": "Notary stamp indicator", "aliases": ["notary stamp", "notary seal", "notarized"]},
+        {"key": "deponent_name", "label": "Deponent name", "aliases": ["deponent name", "deponent", "affiant name"]},
+        {"key": "sworn_date", "label": "Sworn date", "aliases": ["sworn date", "date sworn"]}
+      ]
     }
   ]
 }
