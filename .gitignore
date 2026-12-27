@@ -1,7 +1,9 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
+.venv/
+venv/
 /.pnp
 .pnp.js
 
@@ -26,7 +28,20 @@ yarn-error.log*
 
 # local env files
 .env
-.env*.local
+.env.*
+!.env.example
+!.env.docker.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# local data and uploaded files
+*.db
+*.sqlite
+*.sqlite3
+uploads/*
+!**/uploads/.gitkeep
+instance/
 
 # vercel
 .vercel
