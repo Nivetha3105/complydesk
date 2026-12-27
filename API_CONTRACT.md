@@ -2,6 +2,10 @@
 
 This reference documents the Flask routes currently registered under `/api`, based on `backend/app/routes/`, schemas, serializers, and shared response helpers. It describes the implemented backend, not the mock API. Endpoints not listed here do not currently exist.
 
+## Local deployment and project references
+
+Stage 7 adds a backend Docker image, a Docker Compose backend with an optional PostgreSQL profile, and GitHub Actions checks; these do not change the HTTP API contract. See the root [README](README.md) for exact Windows PowerShell setup commands, [architecture documentation](docs/architecture.md), [database schema](docs/database.md), [design decisions](docs/design-decisions.md), and the [desktop/mobile end-to-end checklist](docs/testing-checklist.md).
+
 ## Transport and responses
 
 - Base path: `/api` (append to the backend origin).
@@ -127,7 +131,7 @@ Notification objects contain `id`, `type`, `title`, `message`, `read`, `target_t
 
 | Method and URL | Roles | Request and query | Success |
 | --- | --- | --- | --- |
-| `GET /api/reviewer/queue` | `reviewer`, `admin` | Optional `status`, `risk`, `assigned_to_me` (`true`/`1`), `search`, `sort`, `page`, `page_size`. Default statuses exclude Draft and finalized applications. | Paginated `{items: [application], pagination}`. |
+| `GET /api/reviewer/queue` | `reviewer`, `admin` | Optional `status`, `risk`, `assigned_to_me` (`true`/`1`), `unassigned` (`true`/`1`), `search`, `sort`, `page`, `page_size`. Default statuses exclude Draft and finalized applications. | Paginated `{items: [application], pagination}`. |
 | `POST /api/reviewer/applications/{app_id}/assign` | `reviewer`, `admin` | `{ "reviewer_id?" }`; omitted/null assigns to caller. | `{ "application": <application> }`; Submitted or AI Validation transitions to Under Review. |
 | `POST /api/reviewer/findings/{finding_id}/decision` | `reviewer`, `admin` | `{ "decision": "accepted"|"overridden", "override_reason?" }`; override reason must be at least 10 characters when decision is `overridden`. | `{ "finding": <finding> }`. |
 | `POST /api/reviewer/applications/{app_id}/deficiencies` | `reviewer`, `admin` | `{ "title", "document_name", "due_date", "remarks?", "document_id?" }` | `201` `{ "deficiency": <deficiency> }`; status starts `Open`. |
@@ -147,7 +151,8 @@ Finding objects contain `id`, `application_id`, `document_id`, `document_type`, 
 | `GET /api/admin/stats` | `admin` | None | Aggregate counts: institution/application/deficiency totals, status counts, overdue deficiencies, active users/rules, and unread notifications. |
 | `GET /api/admin/risk-heatmap` | `admin` | None | `{ "items": [...] }` grouped by state. |
 | `GET /api/admin/compliance` | `admin` | Optional `state`, `risk_level`, `search`, `sort`, `page`, `page_size`. | `{ "items": [...], "pagination": {...} }`; rows include institution identity, risk, application/deficiency counts, and compliance score. |
-| `POST /api/admin/reminders` | `admin` | `{ "message", "institution_id?", "institution_ids?", "application_id?", "deficiency_id?", "channels?": ["in_app"|"email"] }`; message is required (3-1000 chars), with one target selector (a deficiency may be paired with its `application_id`). Message placeholders `{college}`, `{deadline}`, and `{days_left}` are rendered per recipient. | `{ "sent_count", "recipient_ids" }`; Email requires configured SMTP or returns `503 EMAIL_NOT_CONFIGURED` / `502 EMAIL_DELIVERY_FAILED`. |
+| `GET /api/admin/institutions/{institution_id}` | `admin` | None | `{ "applications": [...], "deficiencies": [...], "timeline": [...] }`; returns the latest 10 applications, latest 10 deficiencies, and latest 8 status-history events for the college. |
+| `POST /api/admin/reminders` | `admin` | `{ "message", "institution_id?", "institution_ids?", "application_id?", "deficiency_id?", "channels?": ["in_app"|"email"] }`; message is required (3-1000 chars), with one target selector (a deficiency may be paired with its `application_id`). Message placeholders `{college}`, `{deadline}`, and `{days_left}` are rendered per recipient. | `{ "sent_count", "recipient_ids", "email_skipped" }`; when SMTP is not configured, email is skipped and requested in-app notifications still send. Configured SMTP delivery failures return `502 EMAIL_DELIVERY_FAILED`. |
 | `POST /api/admin/jobs/run` | `admin` | None | Scheduler job summary. |
 | `GET /api/admin/alert-rules` | `admin` | `page`, `page_size` | Paginated `{items: [rule], pagination}`. |
 | `POST /api/admin/alert-rules` | `admin` | `{ "name", "trigger_type", "days_before_due?", "channels?", "target_role?", "is_active?" }` | `201` `{ "rule": <rule> }`; duplicate name returns `409 RULE_EXISTS`. |
@@ -162,9 +167,9 @@ Finding objects contain `id`, `application_id`, `document_id`, `document_type`, 
 | `GET /api/admin/audit-logs` | `admin` | Optional `action`, `user_role`, `target_type`, `target_id`, `search`, `page`, `page_size` | Paginated `{items: [audit log], pagination}`. |
 | `GET /api/admin/reports` | `admin` | Optional `report_type` (`applications`, `deficiencies`, otherwise compliance), `format` (`json` or `csv`), `state` | JSON: `{ "report_type", "generated_at", "total_rows", "rows": [...] }`; CSV returns a downloadable `text/csv` file. |
 
-Alert-rule fields are `id`, `name`, `trigger_type`, `days_before_due`, `channels`, `target_role`, `is_active`, `created_at`, and `updated_at`. Checklist fields are `id`, `application_type`, `document_type`, `is_required`, `required_fields`, `validity_days`, `is_active`, and timestamps. Admin user creation, test-alert, and date-range report filtering are not implemented. Optional SMTP delivery uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, and `SMTP_FROM_ADDRESS`. Optional validation explanations use `LLM_API_KEY`, `LLM_MODEL`, and `LLM_API_URL`; without a key, explanations use a local template.
+Alert-rule fields are `id`, `name`, `trigger_type`, `days_before_due`, `channels`, `target_role`, `is_active`, `created_at`, and `updated_at`. Checklist fields are `id`, `application_type`, `document_type`, `is_required`, `required_fields`, `validity_days`, `is_active`, and timestamps. Admin user creation, test-alert, and date-range report filtering are not implemented. Optional SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, and `SMTP_FROM_ADDRESS`) are read from the backend environment or `backend/.env`; `backend/.env.example` contains no credentials. If SMTP is unset, email is skipped without discarding requested in-app reminders. Optional validation explanations use `LLM_API_KEY`, `LLM_MODEL`, and `LLM_API_URL`; without a key, explanations use a local template.
 
-The Admin Reports page includes a browser print action with a print-only report layout; printing includes the complete report even though the on-screen preview is capped at 50 rows. The Compliance Monitor supports row selection and bulk reminders through `institution_ids`, per-recipient template placeholders, and a college-details side drawer. Reviewer application lists, search, details, history, notes, findings, query, deficiency, upload, and download routes exclude Draft applications; querying the queue explicitly with `status=Draft` returns no results.
+The Admin Reports page includes a browser print action and a print stylesheet that hides navigation and controls while printing the complete report, even though the on-screen preview is capped at 50 rows. The Compliance Monitor supports row selection and bulk reminders through `institution_ids`, editable per-recipient templates (`{college}`, `{deadline}`, `{days_left}`), in-app and email channels, and a college-details side drawer with applications, deficiencies, and recent status history. Reviewer application lists, search, details, history, notes, findings, query, deficiency, upload, and download routes exclude Draft applications; querying the queue explicitly with `status=Draft` returns no results. The reviewer dashboard selects the earliest queue item assigned to the current reviewer, falling back to the earliest unassigned queue item when none are assigned.
 
 ## Frontend compatibility audit
 
@@ -185,14 +190,14 @@ Dashboard data is composed in the API layer: the college dashboard uses applicat
 | `GET /api/ai-findings?applicationId=...` | No legacy route. With an application ID, the adapter reads findings from `GET /api/applications/{id}`; standalone retrieval is available at `GET /api/applications/{id}/findings`. The College wizard calls `POST /api/applications/{id}/validate` in real mode and displays persisted findings; mock mode explicitly reports that backend validation is unavailable and does not generate results. |
 | `GET /api/users`, `GET /api/audit-log` | Adapters use `/api/admin/users` and `/api/admin/audit-logs`; backend pagination and snake_case fields are mapped. |
 | Reviewer stats call | No reviewer aggregate endpoint. Assigned count is derived from the queue; SLA and throughput values are unavailable. |
-| Reviewer queue | Uses `GET /api/reviewer/queue`; `assigned_to_me`, status, risk, search are sent to Flask, while state and unassigned filters are applied to the returned page because Flask has no such filters. Drafts are excluded server-side even when requested explicitly. “Start next review” chooses the first assigned item, then falls back to an unassigned item. |
+| Reviewer queue | Uses `GET /api/reviewer/queue`; `assigned_to_me`, unassigned, status, risk, and search are sent to Flask, while state is applied to the returned page. Drafts are excluded server-side even when requested explicitly. “Start next review” requests the first item assigned to the reviewer, then requests the first unassigned item if none are assigned. |
 | Reviewer bulk assign (`ids`) | No bulk route. Adapter sends one `POST /api/reviewer/applications/{app_id}/assign` request per selected application. |
 | Reviewer application workspace | Reads `GET /api/applications/{id}` and reviewer notes from `GET /api/reviewer/applications/{id}/notes`; response fields are mapped. |
 | Reviewer accept/override | Uses `POST /api/reviewer/findings/{id}/decision` with `decision` and optional `override_reason`. The backend schema does not accept a replacement result for an override. |
 | Reviewer deficiency action | Uses `/api/reviewer/applications/{id}/deficiencies`; adapter maps the UI's document/deadline/remarks fields. The backend does not persist the UI severity field. |
 | Reviewer query and notes | Uses `/api/reviewer/applications/{id}/query` and `/notes`; query attachments are unsupported. Notes are created as separate note records. |
 | Admin dashboard and monitor | Uses `/api/admin/stats` and `/api/admin/compliance`; chart data absent from the backend is not fabricated. Compliance activity timestamps are unavailable and shown as such. |
-| Admin reminder | Uses `POST /api/admin/reminders` with one `institution_id` or a bulk `institution_ids` list, message template, and selected channels. Email requires SMTP configuration; mock mode records the selected channels without external delivery. |
+| Admin reminder | Uses `POST /api/admin/reminders` with one `institution_id` or a bulk `institution_ids` list, message template, and selected channels. Email is skipped if SMTP is not configured, while requested in-app reminders are retained; mock mode records the selected channels without external delivery. |
 | Alert test | No test-alert route; real mode returns an unsupported-operation error. Alert-rule CRUD uses `/api/admin/alert-rules`. The UI's Weekly digest trigger is unsupported by the backend. |
 | Checklist calls | Uses `/api/admin/checklists` CRUD, mapping collection saves to per-rule create/update/delete requests. |
 | Admin create user | No create-user endpoint; real mode returns an unsupported-operation error. Listing and patching use `/api/admin/users`. |
@@ -201,3 +206,10 @@ Dashboard data is composed in the API layer: the college dashboard uses applicat
 | Mark notification read / all read | Uses `PATCH /api/notifications/{id}/read` and `POST /api/notifications/mark-all-read`. |
 | Global application search | Uses `GET /api/search?q=...` and maps `{ "applications": [...] }` to the UI's compact search entries. |
 | AI validation (`POST /api/applications/{id}/validate`) | No route. The validation package is not currently wired to the API. |
+
+## Stage 6: responsive and PWA behavior
+
+- Mobile layouts use safe-area insets and dynamic viewport heights. Tables that need multiple columns switch to stacked cards below the medium breakpoint; dialogs and drawers become full-screen sheets on phone widths.
+- The API transport and service worker cache only successful JSON `GET` responses from `/api/applications`, `/api/deficiencies`, and `/api/notifications` for read-only offline use. A random per-login cache scope isolates those responses; cache keys omit authorization headers. API errors, login requests/tokens, and writes are never cached.
+- Logout clears all ComplyDesk caches. While offline, network-dependent actions (including submit, upload, approve, reject, and notification writes) are disabled and identify the need to reconnect. Uncached API reads return an explicit `503` offline response.
+- The PWA manifest provides 192px, 512px, and maskable icons. Chromium's install prompt is supported; iPhone Safari displays the manual Share → Add to Home Screen instructions. Navigation falls back to the cached offline page or a self-contained offline response.

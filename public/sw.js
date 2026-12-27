@@ -1,21 +1,21 @@
-const CACHE = 'complydesk-v2';
+const CACHE = 'complydesk-v3';
 const SHELL_CACHE = `${CACHE}-shell`;
-const DATA_CACHE = `${CACHE}-data`;
 const OFFLINE_URL = '/offline';
 
 const SHELL_ASSETS = ['/', '/offline'];
+const OFFLINE_HTML = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F4A300"><title>Offline · ComplyDesk</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#FAF7F2;color:#14213D;font:16px system-ui,sans-serif;text-align:center"><main style="padding:24px"><h1>You are offline</h1><p>Reconnect to load live data. Previously viewed applications, deficiencies and notifications may be available on this device.</p><a href="/" style="display:inline-block;padding:12px 16px;background:#F4A300;color:#14213D;border-radius:8px">Try again</a></main></body></html>`;
+const invalidatedScopes = new Set();
 
 // Endpoints whose last successful responses are cached read-only for offline
 // viewing. Auth tokens and error responses are never cached.
 const DATA_PATTERNS = [
-  /\/api\/dashboard/,
-  /\/api\/applications/,
-  /\/api\/deficiencies/,
-  /\/api\/notifications/,
-  /\/api\/colleges/,
+  /^\/api\/applications(?:\/|$)/,
+  /^\/api\/deficiencies(?:\/|$)/,
+  /^\/api\/notifications(?:\/|$)/,
 ];
 
 self.addEventListener('install', (event) => {
+  self.isUpdate = Boolean(self.registration.active);
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS))
   );
@@ -28,14 +28,15 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => !k.startsWith(CACHE)).map((k) => caches.delete(k))
+          keys.filter((key) => key.startsWith('complydesk-') && !key.startsWith(CACHE)).map((key) => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())
-      .then(() =>
-        self.clients.matchAll({ type: 'window' }).then((clients) => {
-          clients.forEach((client) => client.postMessage({ type: 'SW_UPDATED' }));
-        })
+      .then(() => self.isUpdate
+        ? self.clients.matchAll({ type: 'window' }).then((clients) => {
+            clients.forEach((client) => client.postMessage({ type: 'SW_UPDATED' }));
+          })
+        : undefined
       )
   );
 });
@@ -43,8 +44,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   // Called on logout so nothing is served to or kept for another user.
   if (event.data && event.data.type === 'CLEAR_CACHES') {
+    if (event.data.scope) invalidatedScopes.add(event.data.scope);
     event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((key) => key.startsWith('complydesk-')).map((key) => caches.delete(key)))
+      )
     );
   }
 });
@@ -60,38 +64,50 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          caches.open(SHELL_CACHE).then((cache) => cache.put(request, res.clone()));
+          if (res.ok) {
+            event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put(request, res.clone())));
+          }
           return res;
         })
-        .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match(OFFLINE_URL))
+        .catch(async () =>
+          (await caches.match(request)) ||
+          (await caches.match(OFFLINE_URL)) ||
+          new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
         )
     );
     return;
   }
 
-  // Mock API runs through the Next.js origin; treat matching paths as data.
+  // Only selected same-origin API reads are eligible for offline caching.
   const isData = DATA_PATTERNS.some((p) => p.test(url.pathname));
 
   if (isData) {
+    const scope = request.headers.get('X-ComplyDesk-Cache-Scope');
+    const safeScope = scope && /^[A-Za-z0-9_-]{1,128}$/.test(scope) ? scope : null;
+    const cacheName = safeScope ? `${CACHE}-data-${safeScope}` : null;
+    const cacheKey = new Request(request.url, { method: 'GET' });
+
     // Network-first with cache fallback (read-only offline support).
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res.ok) {
-            caches.open(DATA_CACHE).then((cache) => cache.put(request, res.clone()));
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return new Response(
-              JSON.stringify({ ok: false, error: 'You are offline and this data is not cached.' }),
-              { status: 503, headers: { 'Content-Type': 'application/json' } }
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (safeScope && !invalidatedScopes.has(safeScope) && response.ok && (response.headers.get('content-type') || '').includes('application/json')) {
+            event.waitUntil(
+              caches.open(cacheName).then((cache) => cache.put(cacheKey, response.clone()))
             );
-          })
-        )
+          }
+          return response;
+        } catch {
+          const cached = safeScope
+            ? await (await caches.open(cacheName)).match(cacheKey)
+            : null;
+          return cached || new Response(
+            JSON.stringify({ ok: false, error: 'You are offline and this data is not cached.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+      })()
     );
   }
 });

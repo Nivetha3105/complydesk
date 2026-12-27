@@ -9,12 +9,13 @@ from sqlalchemy import or_
 from ..constants import APPLICATION_STATUS, DEFICIENCY_STATUS, NOTIFICATION_TYPE, RISK_LEVEL, ROLES
 from ..extensions import db
 from ..jobs.scheduler import run_all_scheduled_jobs
-from ..models.application import Application
+from ..models.application import Application, ApplicationStatusHistory
 from ..models.audit_log import AuditLog
 from ..models.institution import Institution
 from ..models.rules_alerts import AlertRule, ChecklistRule, Notification
 from ..models.user import User
 from ..models.workflow import Deficiency
+from ..schemas.applications import serialize_application, serialize_deficiency
 from ..schemas.admin import (
     AdminUserUpdateSchema,
     AlertRuleCreateSchema,
@@ -23,8 +24,9 @@ from ..schemas.admin import (
     ChecklistRuleUpdateSchema,
     SendReminderSchema,
 )
-from ..services.notifications import create_notification
 from ..services.email import send_email
+from ..services.notifications import create_notification
+from ..services.status_machine import serialize_status_history
 from ..utils.audit import record_audit
 from ..utils.auth import get_current_user_record, role_required
 from ..utils.errors import ApiError
@@ -235,6 +237,40 @@ def compliance_monitor():
     )
 
 
+@admin_bp.get("/institutions/<string:institution_id>")
+@role_required(ROLES.ADMIN)
+def institution_details(institution_id: str):
+    institution = Institution.query.filter_by(id=institution_id).first()
+    if not institution:
+        raise ApiError("Institution not found", status=404, code="NOT_FOUND")
+
+    applications = (
+        Application.query.filter_by(institution_id=institution.id)
+        .order_by(Application.updated_at.desc(), Application.id.asc())
+        .limit(10)
+        .all()
+    )
+    deficiencies = (
+        Deficiency.query.join(Application)
+        .filter(Application.institution_id == institution.id)
+        .order_by(Deficiency.created_at.desc(), Deficiency.id.asc())
+        .limit(10)
+        .all()
+    )
+    timeline = (
+        ApplicationStatusHistory.query.join(Application)
+        .filter(Application.institution_id == institution.id)
+        .order_by(ApplicationStatusHistory.created_at.desc(), ApplicationStatusHistory.id.desc())
+        .limit(8)
+        .all()
+    )
+    return jsonify({
+        "applications": [serialize_application(application) for application in applications],
+        "deficiencies": [serialize_deficiency(deficiency) for deficiency in deficiencies],
+        "timeline": [serialize_status_history(event) for event in timeline],
+    }), 200
+
+
 @admin_bp.post("/reminders")
 @role_required(ROLES.ADMIN)
 def send_reminder():
@@ -298,13 +334,10 @@ def send_reminder():
         for inst, recipient in pending:
             recipients_by_institution.setdefault(inst.id, []).append(recipient)
 
-    if "email" in channels and any(recipients_by_institution.values()):
-        if not current_app.config.get("SMTP_HOST") or not current_app.config.get("SMTP_FROM_ADDRESS"):
-            raise ApiError(
-                "Email reminders are unavailable because SMTP is not configured.",
-                status=503,
-                code="EMAIL_NOT_CONFIGURED",
-            )
+    email_configured = bool(
+        current_app.config.get("SMTP_HOST") and current_app.config.get("SMTP_FROM_ADDRESS")
+    )
+    email_skipped = "email" in channels and not email_configured
 
     recipients_sent = {}
     for institution_id, recipients in recipients_by_institution.items():
@@ -345,7 +378,6 @@ def send_reminder():
             .replace("{days_left}", days_left)
         )
         for recipient in {user.id: user for user in recipients}.values():
-            recipients_sent[recipient.id] = recipient
             if "in_app" in channels:
                 create_notification(
                     user_id=recipient.id,
@@ -356,12 +388,14 @@ def send_reminder():
                     application_id=app_id,
                     deficiency_id=def_id,
                 )
-            if "email" in channels:
+            if "email" in channels and email_configured:
                 send_email(
                     recipient=recipient.email,
                     subject="Compliance reminder from ComplyDesk Admin",
                     body=rendered_message,
                 )
+            if "in_app" in channels or ("email" in channels and email_configured):
+                recipients_sent[recipient.id] = recipient
 
     record_audit(
         user_id=admin_user.id,
@@ -370,10 +404,19 @@ def send_reminder():
         target_type="notification_batch",
         target_id=app_id or def_id or inst_id or ",".join(institution_ids) or "pending_colleges",
         before_state=None,
-        after_state={"sent_count": len(recipients_sent), "channels": channels, "message": message_template},
+        after_state={
+            "sent_count": len(recipients_sent),
+            "channels": channels,
+            "email_skipped": email_skipped,
+            "message": message_template,
+        },
     )
     db.session.commit()
-    return jsonify({"sent_count": len(recipients_sent), "recipient_ids": list(recipients_sent)}), 200
+    return jsonify({
+        "sent_count": len(recipients_sent),
+        "recipient_ids": list(recipients_sent),
+        "email_skipped": email_skipped,
+    }), 200
 
 
 @admin_bp.post("/jobs/run")

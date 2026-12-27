@@ -14,6 +14,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 import { Pagination, PagerSkeleton, SelectField, formatCollegeDate } from '@/components/college/CollegeControls';
 import { collegeApi } from '@/lib/api/college';
 import { useToast } from '@/hooks/use-toast';
+import { useOffline } from '@/lib/useOffline';
 
 const FILTERS = ['All', 'Open', 'Fix Submitted', 'Overdue', 'Closed'];
 
@@ -28,6 +29,7 @@ export default function CollegeDeficienciesPage() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const offline = useOffline();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +48,10 @@ export default function CollegeDeficienciesPage() {
 
   const submitFix = async (event) => {
     event.preventDefault();
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to submit deficiency fixes.', variant: 'destructive' });
+      return;
+    }
     if (!selected || (!file && !note.trim())) {
       toast({ title: 'Add a file or resolution note before submitting.', variant: 'destructive' });
       return;
@@ -114,7 +120,7 @@ export default function CollegeDeficienciesPage() {
                     </div>
                   </div>
                   {deficiency.status !== 'Closed' && deficiency.status !== 'Fix Submitted' && (
-                    <Button type="button" variant="outline" className="min-h-[44px] shrink-0" onClick={() => setSelected(deficiency)}>
+                    <Button type="button" variant="outline" className="min-h-[44px] shrink-0" onClick={() => setSelected(deficiency)} disabled={offline} title={offline ? 'Reconnect to upload a deficiency fix.' : undefined}>
                       <FileUp className="mr-2 h-4 w-4" /> Upload fix
                     </Button>
                   )}
@@ -135,9 +141,11 @@ export default function CollegeDeficienciesPage() {
           <form onSubmit={submitFix} className="space-y-4 px-4 pb-4">
             <label className="grid gap-2 text-sm font-medium">
               Supporting document
+              {offline && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Offline — reconnect to upload or submit a deficiency fix.</p>}
               <input
                 type="file"
                 accept=".pdf,image/png,image/jpeg"
+                disabled={offline}
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
                 className="block min-h-11 w-full rounded-md border border-input bg-background p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-secondary file:px-3 file:py-1.5"
               />
@@ -149,7 +157,7 @@ export default function CollegeDeficienciesPage() {
             </label>
             <p className="flex items-start gap-2 text-xs text-muted-foreground"><AlertTriangle className="h-4 w-4 shrink-0" /> Submit a file, a note, or both. Submitted fixes are sent to the reviewer.</p>
             <DrawerFooter className="px-0">
-              <Button type="submit" disabled={saving || !selected || (!file && !note.trim())}>
+              <Button type="submit" disabled={saving || !selected || (!file && !note.trim()) || offline}>
                 <Upload className="mr-2 h-4 w-4" /> {saving ? 'Submitting…' : 'Submit fix'}
               </Button>
               <Button type="button" variant="outline" onClick={() => closeDrawer(false)} disabled={saving}>Cancel</Button>

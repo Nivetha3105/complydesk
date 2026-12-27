@@ -43,6 +43,36 @@ export default function ComplianceMonitor() {
   const [reminderChannels, setReminderChannels] = useState({ in_app: true, email: false });
   const [sendingReminder, setSendingReminder] = useState(false);
   const [collegeToView, setCollegeToView] = useState(null);
+  const [collegeDetails, setCollegeDetails] = useState(null);
+  const [collegeDetailsError, setCollegeDetailsError] = useState(null);
+  const [loadingCollegeDetails, setLoadingCollegeDetails] = useState(false);
+  const [collegeDetailsRetry, setCollegeDetailsRetry] = useState(0);
+  const collegeToViewId = collegeToView?.id;
+
+  useEffect(() => {
+    if (!collegeToViewId) {
+      setCollegeDetails(null);
+      setCollegeDetailsError(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setLoadingCollegeDetails(true);
+    setCollegeDetailsError(null);
+    adminApi.getCollegeDetails(user, collegeToViewId)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) setCollegeDetails(res.data);
+        else setCollegeDetailsError(res.error);
+      })
+      .catch((requestError) => {
+        if (!cancelled) setCollegeDetailsError(requestError.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCollegeDetails(false);
+      });
+    return () => { cancelled = true; };
+  }, [user, collegeToViewId, collegeDetailsRetry]);
 
   // Deep link from the Risk Heatmap: ?state=X&risk=Y
   useEffect(() => {
@@ -84,7 +114,13 @@ export default function ComplianceMonitor() {
     );
     setSendingReminder(false);
     if (res.ok) {
-      toast({ title: 'Reminder sent', description: `Sent to ${res.data.sent_count} college recipient(s).` });
+      toast({
+        title: res.data.email_skipped && res.data.sent_count === 0 ? 'Reminder not delivered' : 'Reminder sent',
+        description: res.data.email_skipped
+          ? `Sent in-app to ${res.data.sent_count} college recipient(s). Email was skipped because SMTP is not configured.`
+          : `Sent to ${res.data.sent_count} college recipient(s).`,
+        variant: res.data.email_skipped && res.data.sent_count === 0 ? 'destructive' : undefined,
+      });
       setReminderFor([]);
     } else {
       toast({ title: 'Could not send reminder', description: res.error, variant: 'destructive' });
@@ -307,6 +343,63 @@ export default function ComplianceMonitor() {
               <Button type="button" className="w-full" onClick={() => { setCollegeToView(null); openReminder([collegeToView]); }}>
                 <Bell className="mr-2 h-4 w-4" aria-hidden /> Send reminder
               </Button>
+              {loadingCollegeDetails ? (
+                <div className="flex justify-center py-6"><Spinner className="h-6 w-6" /></div>
+              ) : collegeDetailsError ? (
+                <div className="space-y-2 rounded-lg border border-destructive/40 p-3" role="alert">
+                  <p className="text-sm text-destructive">{collegeDetailsError}</p>
+                  <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setCollegeDetailsRetry((value) => value + 1)}>Retry</Button>
+                </div>
+              ) : collegeDetails && (
+                <>
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Applications</h3>
+                    {collegeDetails.applications.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No applications found.</p>
+                    ) : collegeDetails.applications.map((application) => (
+                      <div key={application.id} className="rounded-lg border border-border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-mono text-xs font-semibold">{application.id}</p>
+                          <StatusBadge status={application.status} />
+                        </div>
+                        <p className="mt-1 text-sm">{application.course || application.type}</p>
+                      </div>
+                    ))}
+                  </section>
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Deficiencies</h3>
+                    {collegeDetails.deficiencies.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No deficiencies found.</p>
+                    ) : collegeDetails.deficiencies.map((deficiency) => (
+                      <div key={deficiency.id} className="rounded-lg border border-border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium">{deficiency.title}</p>
+                          <StatusBadge status={deficiency.status} />
+                        </div>
+                        <p className="mt-1 font-mono text-xs text-muted-foreground">{deficiency.id} · {deficiency.applicationId}</p>
+                      </div>
+                    ))}
+                  </section>
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Recent timeline</h3>
+                    {collegeDetails.timeline.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No status activity yet.</p>
+                    ) : (
+                      <ol className="space-y-3 border-l border-border pl-4">
+                        {collegeDetails.timeline.map((event) => (
+                          <li key={event.id} className="relative text-sm">
+                            <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden />
+                            <p className="font-medium">{event.fromStatus ? `${event.fromStatus} → ` : ''}{event.toStatus}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {event.application_id} · {event.createdAt ? new Date(event.createdAt).toLocaleDateString('en-IN') : 'Date unavailable'}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                </>
+              )}
             </div>
           )}
         </DrawerContent>

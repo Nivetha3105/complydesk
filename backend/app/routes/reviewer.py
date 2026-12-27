@@ -133,6 +133,8 @@ def review_queue():
 
     if request.args.get("assigned_to_me", "").strip().lower() in ("true", "1"):
         query = query.filter(Application.reviewer_id == user.id)
+    if request.args.get("unassigned", "").strip().lower() in ("true", "1"):
+        query = query.filter(Application.reviewer_id.is_(None))
 
     search = request.args.get("search", "").strip()
     if search:

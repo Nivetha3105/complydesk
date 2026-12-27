@@ -101,7 +101,7 @@ export default function CollegeApplicationDetailPage() {
             ['deficiencies', 'Deficiencies'],
             ['queries', 'Queries'],
             ['activity', 'Activity Timeline'],
-          ].map(([value, label]) => <TabsTrigger key={value} value={value} className="min-h-10 text-xs sm:text-sm">{label}</TabsTrigger>)}
+          ].map(([value, label]) => <TabsTrigger key={value} value={value} className="min-h-[44px] text-xs sm:text-sm">{label}</TabsTrigger>)}
         </TabsList>
 
         <TabsContent value="overview">

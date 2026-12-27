@@ -7,6 +7,7 @@ import { accountApi } from '@/lib/api/client';
 import { useToast } from '@/hooks/use-toast';
 import { NOTIFICATION_TYPES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
+import { useOffline } from '@/lib/useOffline';
 
 const TYPE_ICONS = {
   [NOTIFICATION_TYPES.DEADLINE]: CalendarClock,
@@ -19,6 +20,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const { toast } = useToast();
+  const offline = useOffline();
   const rootRef = useRef(null);
 
   const refresh = useCallback(() => {
@@ -58,6 +60,7 @@ export function NotificationBell() {
   const latest = items.slice(0, 5);
 
   const markAll = async () => {
+    if (offline) return;
     const res = await accountApi.markAllNotificationsRead();
     if (res.ok) {
       setItems(res.data);
@@ -78,7 +81,7 @@ export function NotificationBell() {
         aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="relative rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative min-h-[44px] min-w-[44px] rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Bell className="h-5 w-5" aria-hidden />
         {unread > 0 && (
@@ -101,9 +104,10 @@ export function NotificationBell() {
             <p className="text-sm font-semibold">Notifications</p>
             <button
               onClick={markAll}
-              className="flex min-h-[36px] items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              disabled={offline}
+              className="flex min-h-[44px] items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              <CheckCheck className="h-3.5 w-3.5" aria-hidden /> Mark all read
+              <CheckCheck className="h-3.5 w-3.5" aria-hidden /> {offline ? 'Offline' : 'Mark all read'}
             </button>
           </div>
           <div className="max-h-80 overflow-y-auto">

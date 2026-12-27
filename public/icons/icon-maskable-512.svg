@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#F4A300"/>
+  <circle cx="256" cy="256" r="176" fill="#FAF7F2"/>
+  <text x="256" y="326" fill="#14213D" font-family="monospace" font-size="176" font-weight="700" text-anchor="middle">CD</text>
+</svg>

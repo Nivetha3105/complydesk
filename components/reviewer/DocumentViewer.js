@@ -72,7 +72,7 @@ export function DocumentViewer({ documents = [], findings = [], activeId, onActi
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
           aria-label="Previous page"
-          className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card p-2 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute left-2 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card p-2 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -80,7 +80,7 @@ export function DocumentViewer({ documents = [], findings = [], activeId, onActi
           onClick={() => setPage((p) => Math.min(pages, p + 1))}
           disabled={page >= pages}
           aria-label="Next page"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card p-2 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-2 top-1/2 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card p-2 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -88,21 +88,21 @@ export function DocumentViewer({ documents = [], findings = [], activeId, onActi
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" className="min-h-[40px]" onClick={() => setZoom((z) => Math.max(60, z - 20))} aria-label="Zoom out">
+          <Button variant="outline" size="sm" className="min-h-[44px]" onClick={() => setZoom((z) => Math.max(60, z - 20))} aria-label="Zoom out">
             <ZoomOut className="h-4 w-4" />
           </Button>
           <span className="w-12 text-center font-mono text-xs">{zoom}%</span>
-          <Button variant="outline" size="sm" className="min-h-[40px]" onClick={() => setZoom((z) => Math.min(140, z + 20))} aria-label="Zoom in">
+          <Button variant="outline" size="sm" className="min-h-[44px]" onClick={() => setZoom((z) => Math.min(140, z + 20))} aria-label="Zoom in">
             <ZoomIn className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="sm" className="min-h-[40px]" onClick={() => setZoom(100)}>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => setZoom(100)}>
             Fit
           </Button>
         </div>
         <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-          <Button variant="ghost" size="sm" className="min-h-[40px]" onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page (buttons above)">Prev</Button>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page (buttons above)">Prev</Button>
           <span>{page}/{pages}</span>
-          <Button variant="ghost" size="sm" className="min-h-[40px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} aria-label="Next page">Next</Button>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} aria-label="Next page">Next</Button>
         </div>
       </div>
     </div>

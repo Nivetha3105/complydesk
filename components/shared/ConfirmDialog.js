@@ -5,7 +5,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Confirm', destructive = false, busy = false, onConfirm }) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Confirm', destructive = false, busy = false, disabled = false, onConfirm }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
@@ -17,7 +17,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           <Button variant="outline" onClick={() => onOpenChange(false)} className="min-h-[44px]">Cancel</Button>
           <Button
             onClick={() => onConfirm?.()}
-            disabled={busy}
+            disabled={busy || disabled}
             className={`min-h-[44px] ${destructive ? '' : 'bg-success hover:opacity-90'}`}
             variant={destructive ? 'destructive' : 'default'}
           >

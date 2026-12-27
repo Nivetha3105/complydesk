@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { useOffline } from '@/lib/useOffline';
 import { useAuth } from '@/lib/AuthContext';
 import { REQUIRED_DOCUMENTS } from '@/lib/constants';
 import { collegeApi } from '@/lib/api/college';
@@ -41,6 +42,7 @@ export default function NewCollegeApplicationPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
+  const offline = useOffline();
   const [step, setStep] = useState(0);
   const [applicationId, setApplicationId] = useState('');
   const [course, setCourse] = useState('');
@@ -95,6 +97,10 @@ export default function NewCollegeApplicationPage() {
   };
 
   const saveProgress = async () => {
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to save this draft to ComplyDesk.', variant: 'destructive' });
+      return false;
+    }
     setSaving(true);
     const localDraft = {
       step,
@@ -143,6 +149,11 @@ export default function NewCollegeApplicationPage() {
   };
 
   const runValidation = async (targetId = applicationId) => {
+    if (offline) {
+      setValidationError('Reconnect to run completeness and consistency checks.');
+      setValidationState('error');
+      return;
+    }
     if (!collegeApi.validationAvailable) return;
     if (!targetId) {
       setValidationError('Save the course and intake before validating documents.');
@@ -190,6 +201,10 @@ export default function NewCollegeApplicationPage() {
   };
 
   const upload = async () => {
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to upload documents.', variant: 'destructive' });
+      return;
+    }
     if (!file || !applicationId) {
       toast({
         title: !applicationId ? 'Save the course and intake before uploading.' : 'Choose a file first.',
@@ -212,6 +227,10 @@ export default function NewCollegeApplicationPage() {
   };
 
   const submit = async () => {
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to submit this application.', variant: 'destructive' });
+      return;
+    }
     if (!applicationId) {
       toast({ title: 'Save the application draft before submitting.', variant: 'destructive' });
       setConfirmSubmit(false);
@@ -246,6 +265,7 @@ export default function NewCollegeApplicationPage() {
       <div>
         <h1 className="text-2xl font-bold">New application</h1>
         <p className="text-sm text-muted-foreground">Complete each step. Save your draft as you go.</p>
+        {offline && <p role="status" className="mt-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Offline — this wizard is read-only. Reconnect to save, upload, validate, or submit.</p>}
       </div>
 
       <ol className="grid grid-cols-5 gap-1" aria-label="Application setup steps">
@@ -255,7 +275,7 @@ export default function NewCollegeApplicationPage() {
               type="button"
               onClick={() => index < step && setStep(index)}
               disabled={index > step}
-              className={`flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg border px-1 text-[10px] sm:text-xs ${index === step ? 'border-primary bg-primary/10 text-primary' : index < step ? 'border-success/40 bg-success/5' : 'border-border text-muted-foreground'}`}
+              className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-1 rounded-lg border px-1 text-[10px] sm:text-xs ${index === step ? 'border-primary bg-primary/10 text-primary' : index < step ? 'border-success/40 bg-success/5' : 'border-border text-muted-foreground'}`}
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full border text-[10px]">
                 {index < step ? <Check className="h-3 w-3" /> : index + 1}
@@ -319,10 +339,10 @@ export default function NewCollegeApplicationPage() {
                 <p className="font-medium">{file ? file.name : 'Drop a file here, or choose a file'}</p>
                 <p className="mt-1 text-xs text-muted-foreground">PDF, PNG, or JPG · Maximum 10 MB</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+                  <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={offline}>
                     <FileText className="mr-2 h-4 w-4" /> Choose file
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => cameraRef.current?.click()}>
+                  <Button type="button" variant="outline" onClick={() => cameraRef.current?.click()} disabled={offline}>
                     <Camera className="mr-2 h-4 w-4" /> Take photo
                   </Button>
                   <input
@@ -330,6 +350,7 @@ export default function NewCollegeApplicationPage() {
                     className="sr-only"
                     type="file"
                     accept=".pdf,image/png,image/jpeg"
+                    disabled={offline}
                     onChange={(event) => setSelectedFile(event.target.files?.[0])}
                   />
                   <input
@@ -338,6 +359,7 @@ export default function NewCollegeApplicationPage() {
                     type="file"
                     accept="image/*"
                     capture="environment"
+                    disabled={offline}
                     onChange={(event) => setSelectedFile(event.target.files?.[0])}
                   />
                 </div>
@@ -345,7 +367,7 @@ export default function NewCollegeApplicationPage() {
               {file && (
                 <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
                   <span className="truncate text-sm">{documentType}: {file.name}</span>
-                  <Button type="button" onClick={upload} disabled={uploading || !applicationId}>
+                  <Button type="button" onClick={upload} disabled={uploading || !applicationId || offline}>
                     {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
                     Upload document
                   </Button>
@@ -379,7 +401,7 @@ export default function NewCollegeApplicationPage() {
                   {validationState === 'error' && (
                     <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" role="alert">
                       <p className="text-sm">{validationError || 'Validation could not be completed.'}</p>
-                      <Button type="button" variant="outline" onClick={() => runValidation()}>
+                      <Button type="button" variant="outline" onClick={() => runValidation()} disabled={offline}>
                         <RefreshCw className="mr-2 h-4 w-4" /> Retry validation
                       </Button>
                     </div>
@@ -433,7 +455,7 @@ export default function NewCollegeApplicationPage() {
                   <ArrowLeft className="mr-2 h-4 w-4" /> Re-upload documents
                 </Button>
                 {collegeApi.validationAvailable && (
-                  <Button type="button" variant="outline" onClick={() => runValidation()} disabled={validationState === 'loading'}>
+                  <Button type="button" variant="outline" onClick={() => runValidation()} disabled={validationState === 'loading' || offline}>
                     <RefreshCw className="mr-2 h-4 w-4" /> Re-run validation
                   </Button>
                 )}
@@ -462,15 +484,15 @@ export default function NewCollegeApplicationPage() {
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
               {step > 0 && <Button type="button" variant="outline" onClick={() => setStep((current) => current - 1)}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>}
-              <Button type="button" variant="secondary" onClick={saveProgress} disabled={saving}>
+              <Button type="button" variant="secondary" onClick={saveProgress} disabled={saving || offline}>
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 Save Draft
               </Button>
             </div>
             {step < STEPS.length - 1 ? (
-              <Button type="button" onClick={goNext}>Continue <ArrowRight className="ml-2 h-4 w-4" /></Button>
+              <Button type="button" onClick={goNext} disabled={offline && (step === 1 || step === 2)}>Continue <ArrowRight className="ml-2 h-4 w-4" /></Button>
             ) : (
-              <Button type="button" onClick={() => setConfirmSubmit(true)} disabled={!course || !intake}>
+              <Button type="button" onClick={() => setConfirmSubmit(true)} disabled={!course || !intake || offline}>
                 Review and submit
               </Button>
             )}
@@ -488,6 +510,7 @@ export default function NewCollegeApplicationPage() {
         description={`Submit ${applicationId || 'this application'} to the reviewer workflow?${collegeApi.validationAvailable && validationState === 'complete' ? ' The latest completeness and consistency findings will be included.' : ''}`}
         confirmLabel="Submit application"
         busy={submitting}
+        disabled={offline}
         onConfirm={submit}
       />
     </div>

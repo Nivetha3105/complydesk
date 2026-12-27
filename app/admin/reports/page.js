@@ -122,7 +122,7 @@ export default function Reports() {
             </p>
           </div>
           <p className="no-print text-xs text-muted-foreground">Preview — first 50 of {rows.length} rows.</p>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className="hidden overflow-x-auto rounded-xl border border-border md:block print:block">
             <table className="w-full text-sm">
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                 <tr>
@@ -142,6 +142,21 @@ export default function Reports() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="space-y-3 md:hidden print:hidden" aria-label="Report preview cards">
+            {rows.slice(0, 50).map((row, index) => (
+              <article key={row.id || index} className="rounded-xl border border-border bg-card p-4">
+                {columns.map((column) => {
+                  const value = typeof column.accessor === 'function' ? column.accessor(row) : row[column.accessor];
+                  return (
+                    <div key={column.header} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+                      <span className="text-muted-foreground">{column.header}</span>
+                      <span className="break-words font-medium">{value ?? '—'}</span>
+                    </div>
+                  );
+                })}
+              </article>
+            ))}
           </div>
         </section>
       )}

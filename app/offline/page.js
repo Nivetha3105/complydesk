@@ -13,7 +13,7 @@ export default function Offline() {
       </p>
       <Link
         href="/"
-        className="rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:opacity-90"
+        className="inline-flex min-h-[44px] items-center rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:opacity-90"
       >
         Go to home
       </Link>

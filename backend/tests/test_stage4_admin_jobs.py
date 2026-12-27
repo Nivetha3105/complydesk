@@ -8,6 +8,7 @@ from app.constants import APPLICATION_STATUS, DEFICIENCY_STATUS, ROLES
 from app.extensions import db
 from app.jobs.scheduler import run_all_scheduled_jobs
 from app.models import AlertRule, Application, Deficiency, Institution, Notification, SentAlert, User
+from app.models.application import ApplicationStatusHistory
 from app.utils.time import utcnow
 
 
@@ -136,7 +137,26 @@ def test_reviewer_endpoints_exclude_draft_applications(client):
     assert client.post(f"/api/reviewer/applications/{app_id}/assign", headers=h_rev, json={}).status_code == 404
 
 
-def test_admin_email_reminder_requires_smtp_configuration(client, app):
+def test_reviewer_queue_can_select_next_unassigned_application(client, app):
+    with app.app_context():
+        db.session.add(Application(
+            id="APP-2026-9002",
+            institution_id="inst-s4",
+            college_user_id="usr-col-s4",
+            type="Unassigned application",
+            status=APPLICATION_STATUS.SUBMITTED,
+        ))
+        db.session.commit()
+
+    h_rev = _login_headers(client, "rev@s4.in")
+    response = client.get("/api/reviewer/queue?unassigned=true&page_size=1", headers=h_rev)
+
+    assert response.status_code == 200
+    assert response.get_json()["pagination"]["total"] == 1
+    assert response.get_json()["items"][0]["id"] == "APP-2026-9002"
+
+
+def test_admin_email_reminder_skips_unconfigured_smtp_and_keeps_in_app(client, app):
     app.config["SMTP_HOST"] = ""
     app.config["SMTP_FROM_ADDRESS"] = ""
     h_adm = _login_headers(client, "adm@s4.in")
@@ -147,11 +167,35 @@ def test_admin_email_reminder_requires_smtp_configuration(client, app):
         json={
             "institution_id": "inst-s4",
             "message": "Review {college} deadline {deadline} ({days_left} days).",
-            "channels": ["email"],
+            "channels": ["in_app", "email"],
         },
     )
-    assert response.status_code == 503
-    assert response.get_json()["code"] == "EMAIL_NOT_CONFIGURED"
+    assert response.status_code == 200
+    assert response.get_json()["email_skipped"] is True
+    assert response.get_json()["sent_count"] == 1
+    assert Notification.query.count() == 1
+    assert "Stage4 Demo College" in Notification.query.first().message
+
+
+def test_admin_college_details_include_applications_deficiencies_and_timeline(client, app):
+    with app.app_context():
+        db.session.add(ApplicationStatusHistory(
+            application_id="APP-2026-9001",
+            from_status=APPLICATION_STATUS.SUBMITTED,
+            to_status=APPLICATION_STATUS.UNDER_REVIEW,
+            changed_by_id="usr-rev-s4",
+            reason="Review started",
+        ))
+        db.session.commit()
+
+    h_adm = _login_headers(client, "adm@s4.in")
+    response = client.get("/api/admin/institutions/inst-s4", headers=h_adm)
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert [item["id"] for item in payload["applications"]] == ["APP-2026-9001"]
+    assert {item["id"] for item in payload["deficiencies"]} == {"DEF-S4-EXPIRED", "DEF-S4-SOON"}
+    assert payload["timeline"][0]["to_status"] == APPLICATION_STATUS.UNDER_REVIEW
 
 
 def test_admin_dashboard_crud_users_audit_and_reports(client):
@@ -216,6 +260,19 @@ def test_admin_dashboard_crud_users_audit_and_reports(client):
     assert rep_csv.status_code == 200
     assert "text/csv" in rep_csv.content_type
     assert b"APP-2026-9001" in rep_csv.data
+
+    audit = client.get("/api/admin/audit-logs?page_size=100", headers=h_adm).get_json()
+    actions = {entry["action"] for entry in audit["items"]}
+    assert {
+        "admin.reminder_sent",
+        "alert_rule.created",
+        "alert_rule.updated",
+        "alert_rule.deleted",
+        "checklist_rule.created",
+        "checklist_rule.updated",
+        "checklist_rule.deleted",
+        "user.updated",
+    }.issubset(actions)
 
 
 def test_scheduler_overdue_marking_and_alert_idempotency(app):

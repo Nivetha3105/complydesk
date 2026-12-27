@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DEFICIENCY_SEVERITY, REQUIRED_DOCUMENTS } from '@/lib/constants';
 
-export function AddDeficiencyModal({ open, onOpenChange, onSubmit, busy }) {
+export function AddDeficiencyModal({ open, onOpenChange, onSubmit, busy, disabled = false }) {
   const [form, setForm] = useState({ title: '', severity: 'Medium', description: '', linkedDocument: '', deadline: '' });
   const [errors, setErrors] = useState({});
 
@@ -100,7 +100,7 @@ export function AddDeficiencyModal({ open, onOpenChange, onSubmit, busy }) {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="min-h-[44px]">Cancel</Button>
-            <Button type="submit" disabled={busy} className="min-h-[44px]">{busy ? 'Adding…' : 'Add deficiency'}</Button>
+            <Button type="submit" disabled={busy || disabled} className="min-h-[44px]">{busy ? 'Adding…' : 'Add deficiency'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

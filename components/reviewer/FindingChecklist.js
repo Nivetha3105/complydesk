@@ -23,6 +23,7 @@ export function FindingChecklist({
   onOverride,
   isActive,
   onActiveClick,
+  disabled = false,
 }) {
   if (!findings.length) {
     return (
@@ -89,8 +90,9 @@ export function FindingChecklist({
                   e.stopPropagation();
                   onAccept?.(f);
                 }}
-                disabled={f.accepted}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-success px-3 text-xs font-medium text-success-foreground hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                disabled={f.accepted || disabled}
+                title={disabled ? 'Reconnect to accept findings.' : undefined}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-success px-3 text-xs font-medium text-success-foreground hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <CheckCheck className="h-4 w-4" aria-hidden /> Accept finding
               </button>
@@ -100,8 +102,9 @@ export function FindingChecklist({
                   e.stopPropagation();
                   onOverride?.(f);
                 }}
-                disabled={f.overridden}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-warning px-3 text-xs font-medium text-warning hover:bg-warning/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                disabled={f.overridden || disabled}
+                title={disabled ? 'Reconnect to override findings.' : undefined}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-warning px-3 text-xs font-medium text-warning hover:bg-warning/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Undo2 className="h-4 w-4" aria-hidden /> Override AI finding
               </button>

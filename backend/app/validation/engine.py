@@ -53,6 +53,25 @@ def _normalize(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", value.casefold())
 
 
+def _is_absent_value(value: str | None) -> bool:
+    if not value:
+        return True
+    normalized = re.sub(r"[^a-z0-9/]", "", value.casefold())
+    return normalized in {
+        "na",
+        "n/a",
+        "none",
+        "nil",
+        "no",
+        "missing",
+        "notprovided",
+        "notpresent",
+        "notavailable",
+        "nosignature",
+        "noseal",
+    }
+
+
 def _name_matches(expected_name: str, found_value: str | None, text: str) -> bool:
     expected = _normalize(expected_name)
     if not expected:
@@ -94,6 +113,8 @@ def evaluate_document_text(rule: dict, text: str, institution_name: str, today: 
         key = field["key"]
         aliases = field.get("aliases", [])
         value = _labeled_value(clean_text, aliases)
+        if _is_absent_value(value):
+            value = None
 
         if key == "institution_name":
             if _name_matches(institution_name, value, clean_text):

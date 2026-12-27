@@ -24,7 +24,7 @@ export function OfflineBanner() {
   return (
     <div role="status" className="flex items-center justify-center gap-2 bg-warning px-4 py-1.5 text-sm font-medium text-warning-foreground">
       <WifiOff className="h-4 w-4" aria-hidden />
-      Offline — showing saved data. Actions that need the network are disabled.
+      Offline — saved data is read-only. Network actions are unavailable until you reconnect.
     </div>
   );
 }
@@ -73,7 +73,7 @@ export function InstallPrompt() {
         <Download className="h-5 w-5 shrink-0 text-primary" aria-hidden />
         <p className="flex-1 text-sm">Install ComplyDesk for quick access on this device.</p>
         <Button size="sm" onClick={install} className="min-h-[44px]">Install</Button>
-        <button onClick={() => dismiss('complydesk_install_dismissed')} aria-label="Dismiss install prompt" className="rounded-md p-2 hover:bg-muted">
+        <button onClick={() => dismiss('complydesk_install_dismissed')} aria-label="Dismiss install prompt" className="min-h-[44px] min-w-[44px] rounded-md p-2 hover:bg-muted">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -87,7 +87,7 @@ export function InstallPrompt() {
           <Share className="h-4 w-4" /> <Plus className="h-4 w-4" />
         </span>
         <p className="flex-1 text-sm">Tap <span className="font-medium">Share</span>, then <span className="font-medium">Add to Home Screen</span> to install ComplyDesk.</p>
-        <button onClick={() => dismiss('complydesk_ios_tip_dismissed')} aria-label="Dismiss install tip" className="rounded-md p-2 hover:bg-muted">
+        <button onClick={() => dismiss('complydesk_ios_tip_dismissed')} aria-label="Dismiss install tip" className="min-h-[44px] min-w-[44px] rounded-md p-2 hover:bg-muted">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -109,7 +109,7 @@ export function UpdateToast() {
           title: 'New version available',
           description: 'Tap Refresh to load the latest update.',
           action: (
-            <Button size="sm" variant="outline" className="min-h-[36px]" onClick={() => window.location.reload()}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => window.location.reload()}>
               <RefreshCcw className="mr-1 h-3.5 w-3.5" aria-hidden /> Refresh
             </Button>
           ),

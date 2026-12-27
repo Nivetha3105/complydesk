@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Pagination, PagerSkeleton, formatCollegeDate } from '@/components/college/CollegeControls';
 import { collegeApi } from '@/lib/api/college';
 import { useToast } from '@/hooks/use-toast';
+import { useOffline } from '@/lib/useOffline';
 
 const FILTERS = [
   { value: 'All', label: 'All' },
@@ -34,6 +35,7 @@ export default function CollegeNotificationsPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const offline = useOffline();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,6 +54,7 @@ export default function CollegeNotificationsPage() {
   useEffect(() => { load(); }, [load]);
 
   const markRead = async (notification) => {
+    if (offline) return;
     const response = await collegeApi.markNotificationRead(notification.id);
     if (!response.ok) {
       toast({ title: 'Could not mark notification as read', description: response.error, variant: 'destructive' });
@@ -62,6 +65,7 @@ export default function CollegeNotificationsPage() {
   };
 
   const markAll = async () => {
+    if (offline) return;
     setSaving(true);
     const response = await collegeApi.markAllNotificationsRead();
     setSaving(false);
@@ -90,10 +94,11 @@ export default function CollegeNotificationsPage() {
           <h1 className="text-2xl font-bold">Notifications</h1>
           <p className="text-sm text-muted-foreground">Updates about deadlines, reviewer queries, and application status.</p>
         </div>
-        <Button type="button" variant="outline" onClick={markAll} disabled={saving}>
+        <Button type="button" variant="outline" onClick={markAll} disabled={saving || offline}>
           <CheckCheck className="mr-2 h-4 w-4" /> {saving ? 'Marking…' : 'Mark all as read'}
         </Button>
       </div>
+      {offline && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Offline — notifications are read-only until you reconnect.</p>}
 
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Notification filters">
         {FILTERS.map((option) => (
@@ -103,7 +108,7 @@ export default function CollegeNotificationsPage() {
             role="tab"
             aria-selected={filter === option.value}
             variant={filter === option.value ? 'default' : 'outline'}
-            className="min-h-10 shrink-0"
+            className="min-h-[44px] shrink-0"
             onClick={() => { setFilter(option.value); setPage(1); }}
           >
             {option.label}
@@ -132,7 +137,7 @@ export default function CollegeNotificationsPage() {
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button asChild variant="outline" size="sm"><Link href={hrefFor(notification)}>View related item</Link></Button>
                         {!notification.read && (
-                          <Button type="button" variant="ghost" size="sm" onClick={() => markRead(notification)}>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => markRead(notification)} disabled={offline}>
                             <CheckCircle2 className="mr-1.5 h-4 w-4" /> Mark read
                           </Button>
                         )}

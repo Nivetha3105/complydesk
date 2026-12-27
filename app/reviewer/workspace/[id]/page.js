@@ -205,7 +205,7 @@ export default function ReviewWorkspace() {
 
   const actionBar = (
     <div
-      className="safe-bottom sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 p-3 backdrop-blur md:-mx-6 md:px-6"
+      className="safe-bottom sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 p-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6"
       role="toolbar"
       aria-label="Review actions"
     >
@@ -313,6 +313,7 @@ export default function ReviewWorkspace() {
                 onAccept={handleAccept}
                 onOverride={(f) => setOverrideTarget({ ...f, newResult: f.result })}
                 isActive={(f) => f.documentType === app.documents.find((d) => d.id === activeDocId)?.documentType}
+                disabled={offline}
               />
               {notesBox}
             </section>
@@ -339,6 +340,7 @@ export default function ReviewWorkspace() {
                   findings={findings}
                   onAccept={handleAccept}
                   onOverride={(f) => setOverrideTarget({ ...f, newResult: f.result })}
+                  disabled={offline}
                 />
               </TabsContent>
               <TabsContent value="actions" className="space-y-3 pt-3">
@@ -364,14 +366,15 @@ export default function ReviewWorkspace() {
           <OverrideForm
             currentResult={overrideTarget?.result}
             busy={busy}
+            disabled={offline}
             onCancel={() => setOverrideTarget(null)}
             onConfirm={handleOverride}
           />
         </DialogContent>
       </Dialog>
 
-      <AddDeficiencyModal open={deficiencyOpen} onOpenChange={setDeficiencyOpen} onSubmit={handleAddDeficiency} busy={busy} />
-      <RaiseQueryModal open={queryOpen} onOpenChange={setQueryOpen} onSubmit={handleRaiseQuery} busy={busy} />
+      <AddDeficiencyModal open={deficiencyOpen} onOpenChange={setDeficiencyOpen} onSubmit={handleAddDeficiency} busy={busy} disabled={offline} />
+      <RaiseQueryModal open={queryOpen} onOpenChange={setQueryOpen} onSubmit={handleRaiseQuery} busy={busy} disabled={offline} />
 
       <ReasonModal
         open={rejectOpen}
@@ -380,6 +383,7 @@ export default function ReviewWorkspace() {
         description="The college will be notified with your reason. This cannot be undone."
         confirmLabel="Confirm rejection"
         busy={busy}
+        disabled={offline}
         onConfirm={handleReject}
       />
 
@@ -402,7 +406,7 @@ export default function ReviewWorkspace() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setApproveOpen(false)} className="min-h-[44px]">Cancel</Button>
-            <Button onClick={handleApprove} disabled={busy} className="min-h-[44px] bg-success hover:opacity-90">
+            <Button onClick={handleApprove} disabled={busy || offline} className="min-h-[44px] bg-success hover:opacity-90">
               {busy ? 'Approving…' : 'Confirm approval'}
             </Button>
           </DialogFooter>
@@ -412,7 +416,7 @@ export default function ReviewWorkspace() {
   );
 }
 
-function OverrideForm({ currentResult, busy, onCancel, onConfirm }) {
+function OverrideForm({ currentResult, busy, disabled = false, onCancel, onConfirm }) {
   const [reason, setReason] = useState('');
   const [result, setResult] = useState(currentResult || DOCUMENT_CHECK_RESULT.MISMATCH);
   const [error, setError] = useState(null);
@@ -460,7 +464,7 @@ function OverrideForm({ currentResult, busy, onCancel, onConfirm }) {
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} className="min-h-[44px]">Cancel</Button>
-        <Button type="submit" disabled={busy} className="min-h-[44px]">{busy ? 'Saving…' : 'Confirm override'}</Button>
+        <Button type="submit" disabled={busy || disabled} className="min-h-[44px]">{busy ? 'Saving…' : 'Confirm override'}</Button>
       </DialogFooter>
     </form>
   );

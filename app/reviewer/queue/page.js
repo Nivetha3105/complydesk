@@ -124,6 +124,7 @@ export default function ReviewQueue() {
         <h1 className="text-2xl font-bold">Review Queue</h1>
         <p className="text-sm text-muted-foreground">Assign and prioritize applications awaiting review.</p>
       </div>
+      {offline && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Offline — queue data is read-only. Reconnect to assign applications.</p>}
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" role="search">
         <div className="relative sm:col-span-2 lg:col-span-1">
@@ -227,8 +228,11 @@ export default function ReviewQueue() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="min-h-[40px]"
+                            className="min-h-[44px]"
+                            disabled={offline}
+                            title={offline ? 'Reconnect to assign applications.' : undefined}
                             onClick={async () => {
+                              if (offline) return;
                               const res = await reviewerApi.assignToMe(user, [r.id]);
                               if (res.ok) { toast({ title: `Assigned ${r.id} to you` }); load(); }
                             }}
@@ -237,7 +241,7 @@ export default function ReviewQueue() {
                             <span className="sr-only">Assign {r.id} to me</span>
                           </Button>
                         )}
-                        <Button size="sm" className="min-h-[40px]" onClick={() => router.push(`/reviewer/workspace/${r.id}`)}>
+                        <Button size="sm" className="min-h-[44px]" onClick={() => router.push(`/reviewer/workspace/${r.id}`)}>
                           Open review
                         </Button>
                       </div>

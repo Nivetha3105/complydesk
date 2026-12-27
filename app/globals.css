@@ -125,29 +125,34 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
 
-  .report-extra-row {
-    display: none;
+.report-extra-row {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
   }
 
-  @media print {
-    body * {
-      visibility: hidden !important;
-    }
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
 
-    .report-print-area,
-    .report-print-area * {
-      visibility: visible !important;
-    }
+  .report-print-area,
+  .report-print-area * {
+    visibility: visible !important;
+  }
 
-    .report-print-area {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-    }
+  .report-print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+  }
 
-    .report-extra-row {
-      display: table-row !important;
-    }
+  .report-extra-row {
+    display: table-row !important;
   }
 }

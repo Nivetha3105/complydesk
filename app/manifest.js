@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 export default function manifest() {
   return {
     name: 'ComplyDesk',
@@ -11,10 +9,22 @@ export default function manifest() {
     theme_color: '#F4A300',
     icons: [
       {
-        src: '/icons/icon.svg',
-        sizes: 'any',
+        src: '/icons/icon-192.svg',
+        sizes: '192x192',
         type: 'image/svg+xml',
         purpose: 'any',
+      },
+      {
+        src: '/icons/icon-512.svg',
+        sizes: '512x512',
+        type: 'image/svg+xml',
+        purpose: 'any',
+      },
+      {
+        src: '/icons/icon-maskable-512.svg',
+        sizes: '512x512',
+        type: 'image/svg+xml',
+        purpose: 'maskable',
       },
     ],
   };

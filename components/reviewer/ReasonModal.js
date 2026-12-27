@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 
 // Modal requiring a reason (min 10 characters). Used for Override and Reject.
-export function ReasonModal({ open, onOpenChange, title, description, confirmLabel, minChars = 10, onConfirm, busy }) {
+export function ReasonModal({ open, onOpenChange, title, description, confirmLabel, minChars = 10, onConfirm, busy, disabled = false }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState(null);
 
@@ -60,7 +60,7 @@ export function ReasonModal({ open, onOpenChange, title, description, confirmLab
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="min-h-[44px]">
               Cancel
             </Button>
-            <Button type="submit" disabled={busy} className="min-h-[44px]">
+            <Button type="submit" disabled={busy || disabled} className="min-h-[44px]">
               {busy ? 'Working…' : confirmLabel}
             </Button>
           </DialogFooter>

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useRef } from 'react';
 
-export function RaiseQueryModal({ open, onOpenChange, onSubmit, busy }) {
+export function RaiseQueryModal({ open, onOpenChange, onSubmit, busy, disabled = false }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState(null);
   const [fileName, setFileName] = useState(null);
@@ -63,16 +63,17 @@ export function RaiseQueryModal({ open, onOpenChange, onSubmit, busy }) {
               ref={fileRef}
               id="query-attachment"
               type="file"
+              disabled={disabled}
               className="sr-only"
               onChange={(e) => setFileName(e.target.files?.[0]?.name || null)}
             />
-            <Button type="button" variant="outline" className="w-full min-h-[44px]" onClick={() => fileRef.current?.click()}>
+            <Button type="button" variant="outline" className="w-full min-h-[44px]" onClick={() => fileRef.current?.click()} disabled={disabled}>
               <Paperclip className="mr-1 h-4 w-4" aria-hidden /> {fileName || 'Attach file'}
             </Button>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="min-h-[44px]">Cancel</Button>
-            <Button type="submit" disabled={busy} className="min-h-[44px]">
+            <Button type="submit" disabled={busy || disabled} className="min-h-[44px]">
               <Send className="mr-1 h-4 w-4" aria-hidden /> {busy ? 'Sending…' : 'Send query'}
             </Button>
           </DialogFooter>

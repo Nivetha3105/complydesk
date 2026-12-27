@@ -12,6 +12,7 @@ import { collegeApi } from '@/lib/api/college';
 import { USE_MOCK } from '@/lib/api/transport';
 import { formatCollegeDate, PagerSkeleton } from '@/components/college/CollegeControls';
 import { useToast } from '@/hooks/use-toast';
+import { useOffline } from '@/lib/useOffline';
 
 export default function CollegeQueriesPage() {
   const [queries, setQueries] = useState([]);
@@ -22,6 +23,7 @@ export default function CollegeQueriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { toast } = useToast();
+  const offline = useOffline();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +63,10 @@ export default function CollegeQueriesPage() {
   }, [applications, queries]);
 
   const sendReply = async (applicationId) => {
+    if (offline) {
+      toast({ title: 'You are offline', description: 'Reconnect to send replies or attachments.', variant: 'destructive' });
+      return;
+    }
     const message = (drafts[applicationId] || '').trim();
     if (!message) {
       toast({ title: 'Write a reply before sending.', variant: 'destructive' });
@@ -95,6 +101,7 @@ export default function CollegeQueriesPage() {
         />
       ) : (
         <div className="space-y-4">
+          {offline && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Offline — conversations are read-only until you reconnect.</p>}
           {threads.map(({ id, application, messages }) => (
             <Card key={id}>
               <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
@@ -151,6 +158,7 @@ export default function CollegeQueriesPage() {
                         <input
                           type="file"
                           className="sr-only"
+                          disabled={offline}
                           onChange={(event) => setAttachments((current) => ({ ...current, [id]: event.target.files?.[0] || null }))}
                         />
                         {attachments[id]?.name && <span className="max-w-48 truncate text-foreground">{attachments[id].name}</span>}
@@ -158,7 +166,7 @@ export default function CollegeQueriesPage() {
                     ) : (
                       <p className="text-xs text-muted-foreground">Attachments are not supported by the backend query API yet.</p>
                     )}
-                    <Button type="button" disabled={Boolean(sending) || !(drafts[id] || '').trim()} onClick={() => sendReply(id)}>
+                    <Button type="button" disabled={Boolean(sending) || !(drafts[id] || '').trim() || offline} title={offline ? 'Reconnect to send replies and attachments.' : undefined} onClick={() => sendReply(id)}>
                       <Send className="mr-2 h-4 w-4" /> {sending === id ? 'Sending…' : 'Send reply'}
                     </Button>
                   </div>
